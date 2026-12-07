@@ -27,7 +27,6 @@
                             ($currentUser->hasPermission('purchase_orders.check') && ! $po->checked_by)
                             || ($currentUser->hasPermission('purchase_orders.ppic_review') && $po->checked_by && ! $po->ppic_reviewed_by)
                             || ($currentUser->hasPermission('purchase_orders.approve')
-                                && strtolower((string) $currentUser->email) === strtolower((string) config('procurement.main_director_email'))
                                 && $po->requires_main_director_approval
                                 && $po->ppic_reviewed_by
                                 && ! $po->approved_by)

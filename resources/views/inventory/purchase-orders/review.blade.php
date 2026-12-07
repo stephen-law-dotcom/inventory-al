@@ -19,8 +19,8 @@
         $purchaseOrder->requires_main_director_approval => 'Disetujui Direktur Utama',
         default => 'Disetujui PPIC (Delegasi)',
     };
-    $mainDirectorName = config('procurement.main_director_name', 'Haryanto');
-    $isMainDirectorUser = strtolower((string) auth()->user()?->email) === strtolower((string) config('procurement.main_director_email'));
+    $mainDirectorName = $purchaseOrder->approvedBy?->name ?? 'Menunggu';
+    $isMainDirectorUser = auth()->user()?->hasPermission('purchase_orders.approve') ?? false;
     $quantityApprovalFormId = match (true) {
         $purchaseOrder->status === 'draft' && $purchaseOrder->proposed_by && ! $purchaseOrder->checked_by
             && auth()->user()?->hasPermission('purchase_orders.check') => 'po-check-form',
@@ -380,10 +380,12 @@
                         <div><span>{{ $purchaseOrder->requires_main_director_approval ? 'Direview Oleh' : 'Disetujui Oleh' }}</span><strong>{{ $purchaseOrder->ppicReviewedBy?->name ?? '-' }}</strong><small>PPIC</small></div>
                         <div class="signature-line">{{ $purchaseOrder->ppic_reviewed_at?->format('d M Y H:i') ?: 'Menunggu' }}</div>
                     </div>
-                    <div class="signature">
-                        <div><span>Disetujui Oleh</span><strong>{{ $mainDirectorName }}</strong><small>Direktur Utama</small></div>
-                        <div class="signature-line">{{ $purchaseOrder->approved_at?->format('d M Y H:i') ?: 'Menunggu' }}</div>
-                    </div>
+                    @if ($purchaseOrder->requires_main_director_approval)
+                        <div class="signature">
+                            <div><span>Disetujui Oleh</span><strong>{{ $mainDirectorName }}</strong><small>Direktur Utama</small></div>
+                            <div class="signature-line">{{ $purchaseOrder->approved_at?->format('d M Y H:i') ?: 'Menunggu' }}</div>
+                        </div>
+                    @endif
                 </div>
                 @if ($purchaseOrder->rejected_at)
                     <div class="rejection-box">

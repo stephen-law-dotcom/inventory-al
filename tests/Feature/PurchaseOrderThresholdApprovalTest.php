@@ -8,6 +8,7 @@ use App\Models\InventoryItem;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
 use App\Models\Role;
+use App\Models\SystemNotification;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorQuotation;
@@ -58,13 +59,13 @@ class PurchaseOrderThresholdApprovalTest extends TestCase
         $this->actingAs($ppic)
             ->get(route('purchase-orders.print', $purchaseOrder->fresh()))
             ->assertOk()
-            ->assertSee('Haryanto')
-            ->assertSee('Direktur Utama');
+            ->assertSee('PPIC')
+            ->assertSee('PPIC (Delegasi)');
     }
 
-    public function test_po_above_ten_million_requires_ppic_review_then_configured_main_director(): void
+    public function test_po_above_ten_million_requires_ppic_review_then_authorized_director_role(): void
     {
-        [$purchasing, $headPurchasing, $ppic, $mainDirector, $otherDirector] = $this->approvalUsers();
+        [$purchasing, $headPurchasing, $ppic, $mainDirector, $unauthorizedUser] = $this->approvalUsers();
         $purchaseOrder = $this->purchaseOrder(10000001);
 
         $this->actingAs($purchasing)->post(route('purchase-orders.propose', $purchaseOrder));
@@ -78,15 +79,45 @@ class PurchaseOrderThresholdApprovalTest extends TestCase
             'approved_by' => null,
         ]);
 
-        $this->actingAs($otherDirector)
+        $this->actingAs($unauthorizedUser)
             ->post(route('purchase-orders.approve', $purchaseOrder->fresh()))
-            ->assertSessionHas('error');
+            ->assertForbidden();
         $this->assertNull($purchaseOrder->fresh()->approved_by);
 
         $this->actingAs($mainDirector)
             ->post(route('purchase-orders.approve', $purchaseOrder->fresh()))
             ->assertSessionHas('success');
         $this->assertSame($mainDirector->id, $purchaseOrder->fresh()->approved_by);
+    }
+
+    public function test_admin_can_finish_main_director_approval_without_matching_a_configured_email(): void
+    {
+        [$purchasing, $headPurchasing, $ppic, , , $admin] = $this->approvalUsers();
+        $purchaseOrder = $this->purchaseOrder(10000001);
+
+        $this->actingAs($purchasing)->post(route('purchase-orders.propose', $purchaseOrder));
+        $this->actingAs($headPurchasing)->post(route('purchase-orders.check', $purchaseOrder->fresh()));
+        $this->actingAs($ppic)->post(route('purchase-orders.ppic-review', $purchaseOrder->fresh()));
+
+        $this->assertTrue(SystemNotification::where('user_id', $admin->id)
+            ->where('title', 'PO di atas Rp10 juta menunggu Direktur Utama')
+            ->exists());
+
+        $this->actingAs($admin)
+            ->get(route('approvals'))
+            ->assertOk()
+            ->assertSee($purchaseOrder->number);
+
+        $this->actingAs($admin)
+            ->get(route('purchase-orders.review', $purchaseOrder->fresh()))
+            ->assertOk()
+            ->assertSee('Setujui PO');
+
+        $this->actingAs($admin)
+            ->post(route('purchase-orders.approve', $purchaseOrder->fresh()))
+            ->assertSessionHas('success');
+
+        $this->assertSame($admin->id, $purchaseOrder->fresh()->approved_by);
     }
 
     public function test_foreign_currency_threshold_uses_locked_idr_value(): void
@@ -525,6 +556,13 @@ class PurchaseOrderThresholdApprovalTest extends TestCase
             'can_see_prices' => true,
             'is_admin' => false,
         ]));
+        $adminRole = Role::create([
+            'name' => 'Administrator',
+            'slug' => 'admin-'.uniqid(),
+            'permissions' => ['*'],
+            'can_see_prices' => true,
+            'is_admin' => true,
+        ]);
 
         $company = Company::create([
             'code' => 'TST',
@@ -545,16 +583,13 @@ class PurchaseOrderThresholdApprovalTest extends TestCase
             'camp_ids' => [$camp->id],
         ]);
 
-        $mainDirectorEmail = 'haryanto@example.test';
-        config()->set('procurement.main_director_email', $mainDirectorEmail);
-        config()->set('procurement.main_director_name', 'Haryanto');
-
         return [
             $user($roles['purchasing'], 'purchasing@example.test', 'Purchasing'),
             $user($roles['head'], 'head@example.test', 'Kepala Purchasing'),
             $user($roles['ppic'], 'ppic@example.test', 'PPIC'),
-            $user($roles['director'], $mainDirectorEmail, 'Haryanto'),
-            $user($roles['director'], 'other-director@example.test', 'Direktur Lain'),
+            $user($roles['director'], 'director@example.test', 'Direktur Utama'),
+            $user($roles['purchasing'], 'unauthorized@example.test', 'Pengguna Tanpa Izin Approval'),
+            $user($adminRole, 'admin@example.test', 'Administrator'),
         ];
     }
 

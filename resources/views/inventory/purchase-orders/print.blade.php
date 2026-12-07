@@ -42,7 +42,8 @@
     $proposedSignatureImage = $purchaseOrder->proposedBy?->signature_image;
     $checkedSignatureImage = $purchaseOrder->checkedBy?->signature_image;
     $approvedSignatureImage = $purchaseOrder->approvedBy?->signature_image;
-    $mainDirectorName = config('procurement.main_director_name', 'Haryanto');
+    $finalApproverName = $purchaseOrder->approvedBy?->name ?? '-';
+    $finalApproverRole = $purchaseOrder->requires_main_director_approval ? 'Direktur Utama' : 'PPIC (Delegasi)';
 @endphp
 <div class="toolbar"><button onclick="window.print()">Cetak / Simpan PDF</button></div>
 <main class="sheet">
@@ -127,9 +128,9 @@
         </div>
         <div class="signature">
             <div class="signature-title">Disetujui oleh,</div><div>
-            @if ($approvedSignatureImage)<img class="signature-image" src="{{ $approvedSignatureImage }}" alt="TTD {{ $mainDirectorName }}">@endif
-            <div class="signature-line {{ $approvedSignatureImage ? 'has-image' : '' }}">{{ $mainDirectorName }}</div>
-            <div class="signature-role">Direktur Utama</div></div>
+            @if ($approvedSignatureImage)<img class="signature-image" src="{{ $approvedSignatureImage }}" alt="TTD {{ $finalApproverName }}">@endif
+            <div class="signature-line {{ $approvedSignatureImage ? 'has-image' : '' }}">{{ $finalApproverName }}</div>
+            <div class="signature-role">{{ $finalApproverRole }}</div></div>
         </div>
     </div>
 </main>

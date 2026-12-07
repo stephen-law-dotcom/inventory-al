@@ -27,9 +27,7 @@ class NotificationService
         User::with('role')
             ->get()
             ->filter(fn (User $user) => $user->hasPermission($permission)
-                && self::canReceiveForCamp($user, $camp)
-                && ($log->event !== 'purchase_order.ppic_reviewed'
-                    || strtolower((string) $user->email) === strtolower((string) config('procurement.main_director_email'))))
+                && self::canReceiveForCamp($user, $camp))
             ->each(function (User $user) use ($title, $body, $url) {
                 SystemNotification::create([
                     'user_id' => $user->id,

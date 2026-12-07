@@ -42,31 +42,6 @@ class DocumentNumberService
         });
     }
 
-    public static function next(string $prefix): string
-    {
-        $period = now()->format('Ymd');
-
-        return DB::transaction(function () use ($prefix, $period) {
-            $sequence = DocumentSequence::where('prefix', $prefix)
-                ->where('period', $period)
-                ->lockForUpdate()
-                ->first();
-
-            if (! $sequence) {
-                $sequence = DocumentSequence::create([
-                    'prefix' => $prefix,
-                    'period' => $period,
-                    'last_number' => 0,
-                ]);
-            }
-
-            $sequence->increment('last_number');
-            $sequence->refresh();
-
-            return $prefix . '-' . $period . '-' . str_pad((string) $sequence->last_number, 4, '0', STR_PAD_LEFT);
-        });
-    }
-
     public static function nextOrderRequest(Camp $camp): string
     {
         $companyCode = self::orderRequestCompanyCode($camp);

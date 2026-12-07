@@ -149,14 +149,14 @@ class PurchaseOrderApprovalController extends Controller
 
         AuditLogger::log('purchase_order.ppic_reviewed', 'Purchase order di atas Rp10 juta telah direview PPIC dan diteruskan ke Direktur Utama.', $purchaseOrder);
 
-        return back()->with('success', 'Review PPIC selesai. PO diteruskan ke Haryanto sebagai Direktur Utama.');
+        return back()->with('success', 'Review PPIC selesai. PO diteruskan ke Direktur Utama.');
     }
 
     public function approvePurchaseOrder(Request $request, PurchaseOrder $purchaseOrder)
     {
         $this->ensurePermission('purchase_orders.approve');
         if (! $this->isMainDirector(auth()->user())) {
-            return back()->with('error', 'Persetujuan PO di atas Rp10 juta hanya dapat dilakukan oleh akun Direktur Utama yang ditetapkan.');
+            return back()->with('error', 'Persetujuan PO di atas Rp10 juta hanya dapat dilakukan oleh role yang memiliki izin approval PO.');
         }
         $purchaseOrder->loadMissing('purchaseRequest.camp');
         $this->ensureCanAccessCamp($purchaseOrder->purchaseRequest->camp);
@@ -191,7 +191,11 @@ class PurchaseOrderApprovalController extends Controller
         [$purchaseOrder, $quantityChanges] = $result;
         $this->logApprovalQuantityChanges($purchaseOrder, $quantityChanges, $data['quantity_change_reason'] ?? null);
 
-        AuditLogger::log('purchase_order.approved', 'Purchase order di atas Rp10 juta disetujui Haryanto sebagai Direktur Utama.', $purchaseOrder);
+        AuditLogger::log(
+            'purchase_order.approved',
+            'Purchase order di atas Rp10 juta disetujui '.auth()->user()->name.' sebagai Direktur Utama.',
+            $purchaseOrder
+        );
 
         return back()->with('success', 'PO disetujui Direktur Utama dan siap diterbitkan.');
     }
@@ -395,12 +399,7 @@ class PurchaseOrderApprovalController extends Controller
 
     private function isMainDirector($user): bool
     {
-        $email = strtolower(trim((string) config('procurement.main_director_email')));
-
-        return $user
-            && $email !== ''
-            && strtolower((string) $user->email) === $email
-            && $user->hasPermission('purchase_orders.approve');
+        return $user?->hasPermission('purchase_orders.approve') ?? false;
     }
 
     private function syncPurchaseRequestAfterPurchaseOrderStatusChange(PurchaseRequest $purchaseRequest): void

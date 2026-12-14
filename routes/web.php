@@ -16,6 +16,7 @@ use App\Http\Controllers\Inventory\StockController;
 use App\Http\Controllers\Inventory\StockOpnameController;
 use App\Http\Controllers\Inventory\SystemBackupController;
 use App\Http\Controllers\Inventory\UsageController;
+use App\Http\Controllers\Inventory\UsageImportController;
 use App\Http\Controllers\Inventory\VendorPriceController;
 use App\Http\Controllers\Inventory\VendorProcurementApprovalController;
 use Illuminate\Support\Facades\Route;
@@ -75,6 +76,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/pengiriman-site/{siteDispatch}/print', [DispatchController::class, 'printDispatch'])->name('dispatches.print');
     Route::get('/pemakaian', [UsageController::class, 'index'])->name('usage');
     Route::get('/pemakaian/create', [UsageController::class, 'create'])->name('usage.create');
+    Route::get('/pemakaian/import/template', [UsageImportController::class, 'template'])->name('usage-import.template');
+    Route::post('/pemakaian/import/preview', [UsageImportController::class, 'preview'])->name('usage-import.preview');
+    Route::post('/pemakaian/import/confirm', [UsageImportController::class, 'confirm'])->name('usage-import.confirm');
+    Route::post('/pemakaian/import/cancel', [UsageImportController::class, 'cancel'])->name('usage-import.cancel');
     Route::get('/stok', [StockController::class, 'stock'])->name('stock');
     Route::get('/stok/{inventoryItem}', [StockController::class, 'reviewStockItem'])->name('stock.items.review');
     Route::get('/stock-opname', [StockOpnameController::class, 'stockOpname'])->name('stock-opname');

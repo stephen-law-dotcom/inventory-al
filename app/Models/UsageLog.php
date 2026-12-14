@@ -23,4 +23,9 @@ class UsageLog extends Model
     {
         return $this->belongsTo(InventoryItem::class);
     }
+
+    public function importBatch()
+    {
+        return $this->belongsTo(UsageImportBatch::class, 'usage_import_batch_id');
+    }
 }

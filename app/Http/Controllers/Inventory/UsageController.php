@@ -100,7 +100,7 @@ class UsageController extends Controller
             'date_from' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom) ? $dateFrom : null,
             'date_to' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo) ? $dateTo : null,
         ];
-        $baseQuery = UsageLog::with(['unit.camp.company', 'inventoryItem'])
+        $baseQuery = UsageLog::with(['unit.camp.company', 'inventoryItem', 'importBatch'])
             ->when($restrict && $visibleCampIds, fn ($query) => $query->whereHas('unit', fn ($inner) => $inner->whereIn('camp_id', $visibleCampIds)))
             ->when($restrict && ! $visibleCampIds, fn ($query) => $query->whereRaw('1 = 0'));
         $summary = [

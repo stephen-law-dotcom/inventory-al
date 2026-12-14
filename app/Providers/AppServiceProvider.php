@@ -35,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
             'inventory.credit-notes.index',
             'inventory.dispatches.index',
             'inventory.usage.index',
+            'inventory.usage.import-preview',
             'inventory.stock.index',
             'inventory.stock-opname.index',
             'inventory.notifications.index',

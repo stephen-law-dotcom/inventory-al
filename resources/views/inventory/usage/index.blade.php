@@ -15,7 +15,32 @@
                 @if ($currentUser->hasPermission('usage.manage'))
                     <div class="actions">
                         <a class="button" href="{{ route('usage.create', array_filter(['company_id' => request()->integer('company_id') ?: null])) }}">+ Catat Pemakaian</a>
+                        <a class="button ghost" href="{{ route('usage-import.template') }}">Unduh Template Import</a>
                     </div>
+                    <section>
+                        <details @if ($errors->has('import_file') || old('period')) open @endif>
+                            <summary><strong>Import Pemakaian Bulanan</strong></summary>
+                            <form class="usage-form" method="post" action="{{ route('usage-import.preview') }}" enctype="multipart/form-data" style="margin-top:16px">
+                                @csrf
+                                <div class="three">
+                                    <label>Periode data
+                                        <input type="month" name="period" value="{{ old('period', now()->format('Y-m')) }}" required>
+                                    </label>
+                                    <label>Mode import
+                                        <select name="mode" required>
+                                            <option value="operational" @selected(old('mode') === 'operational')>Operasional - kurangi stok</option>
+                                            <option value="history" @selected(old('mode') === 'history')>Histori - stok tidak berubah</option>
+                                        </select>
+                                    </label>
+                                    <label>File Excel / CSV
+                                        <input type="file" name="import_file" accept=".xlsx,.xls,.csv" required>
+                                    </label>
+                                </div>
+                                <p class="muted">Sistem akan menampilkan preview dan memeriksa master, periode, akses camp, duplikasi, serta kecukupan stok sebelum data disimpan.</p>
+                                <div class="actions"><button>Periksa File</button></div>
+                            </form>
+                        </details>
+                    </section>
                 @endif
                 @endif
                 <div class="stack">
@@ -121,7 +146,13 @@
                                             <small>{{ $log->reference_number ?: ($log->notes ?: '-') }}</small>
                                         </div>
                                     </td>
-                                    <td><span class="pill ok">Tercatat</span></td>
+                                    <td>
+                                        @if ($log->importBatch?->mode === \App\Models\UsageImportBatch::MODE_HISTORY)
+                                            <span class="pill">Histori</span>
+                                        @else
+                                            <span class="pill ok">Tercatat</span>
+                                        @endif
+                                    </td>
                                 </tr>
                             @empty
                                 <tr><td colspan="7">{{ $workflowTab === 'history' ? 'Belum ada history pemakaian dari bulan sebelumnya.' : 'Belum ada pemakaian pada bulan ini.' }}</td></tr>

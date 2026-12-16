@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Inventory\PurchaseOrderController;
 use App\Models\Camp;
 use App\Models\Company;
 use App\Models\InventoryItem;
@@ -13,6 +14,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorQuotation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Tests\TestCase;
 
 class PurchaseOrderThresholdApprovalTest extends TestCase
@@ -143,6 +145,66 @@ class PurchaseOrderThresholdApprovalTest extends TestCase
         $this->assertSame($headPurchasing->id, $purchaseOrder->checked_by);
         $this->assertNull($purchaseOrder->rejected_by);
         $this->assertNull($purchaseOrder->rejection_note);
+    }
+
+    public function test_stale_draft_edit_cannot_change_a_purchase_order_already_proposed_for_approval(): void
+    {
+        [$purchasing] = $this->approvalUsers();
+        $purchaseOrder = $this->purchaseOrder(6000000);
+        $purchaseOrderItem = $purchaseOrder->items()->firstOrFail();
+        $stalePurchaseOrder = PurchaseOrder::with('purchaseRequest.camp')->findOrFail($purchaseOrder->id);
+
+        $purchaseOrder->update([
+            'proposed_by' => $purchasing->id,
+            'proposed_at' => now(),
+        ]);
+
+        $httpRequest = Request::create('/purchase-orders/'.$purchaseOrder->id, 'PUT', [
+            'ordered_at' => '2026-10-28',
+            'delivery_destination' => 'warehouse',
+            'unit_prices' => [$purchaseOrderItem->id => 1000000],
+            'quantities' => [$purchaseOrderItem->id => 1],
+            'discount_percent' => 0,
+            'ppn_percent' => 0,
+        ]);
+        $httpRequest->setLaravelSession(app('session')->driver());
+        $httpRequest->setUserResolver(fn () => $purchasing);
+
+        $this->actingAs($purchasing);
+        app(PurchaseOrderController::class)->updatePurchaseOrder($httpRequest, $stalePurchaseOrder);
+
+        $this->assertDatabaseHas('purchase_orders', [
+            'id' => $purchaseOrder->id,
+            'proposed_by' => $purchasing->id,
+            'subtotal' => 6000000,
+            'grand_total' => 6000000,
+        ]);
+        $this->assertDatabaseHas('purchase_order_items', [
+            'id' => $purchaseOrderItem->id,
+            'unit_price' => 6000000,
+            'total' => 6000000,
+        ]);
+    }
+
+    public function test_stale_launch_and_issue_actions_cannot_restore_an_obsolete_purchase_order_status(): void
+    {
+        [$purchasing, , , , , $admin] = $this->approvalUsers();
+        $purchaseOrder = $this->purchaseOrder(6000000);
+        $purchaseOrder->update(['approved_by' => $purchasing->id, 'approved_at' => now()]);
+        $staleForLaunch = PurchaseOrder::with('purchaseRequest.camp')->findOrFail($purchaseOrder->id);
+
+        $purchaseOrder->update(['status' => 'rejected']);
+
+        $this->actingAs($admin);
+        app(PurchaseOrderController::class)->submitPurchaseOrder($staleForLaunch);
+        $this->assertSame('rejected', $purchaseOrder->fresh()->status);
+
+        $purchaseOrder->update(['status' => 'on_progress']);
+        $staleForIssue = PurchaseOrder::with('purchaseRequest.camp')->findOrFail($purchaseOrder->id);
+        $purchaseOrder->update(['status' => 'received']);
+
+        app(PurchaseOrderController::class)->issuePurchaseOrder($staleForIssue);
+        $this->assertSame('received', $purchaseOrder->fresh()->status);
     }
 
     public function test_foreign_currency_threshold_uses_locked_idr_value(): void

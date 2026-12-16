@@ -550,8 +550,14 @@ class PurchaseOrderController extends Controller
             unset($data['actual_exchange_rate'], $data['actual_exchange_rate_date']);
         }
 
-        $quantityChanges = DB::transaction(function () use ($data, $purchaseOrder) {
-            PurchaseOrder::whereKey($purchaseOrder->id)->lockForUpdate()->firstOrFail();
+        $result = DB::transaction(function () use ($data, $purchaseOrder) {
+            $purchaseOrder = PurchaseOrder::whereKey($purchaseOrder->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            if ($purchaseOrder->status !== 'draft' || $purchaseOrder->proposed_by) {
+                return null;
+            }
+
             $this->validatePurchaseOrderIntegrity($purchaseOrder);
             $quantityChanges = $this->purchaseOrderWorkflow->applyDraftQuantityAdjustments(
                 $purchaseOrder,
@@ -591,8 +597,16 @@ class PurchaseOrderController extends Controller
             }
             $this->validatePurchaseOrderIntegrity($purchaseOrder->refresh());
 
-            return $quantityChanges;
+            return ['quantity_changes' => $quantityChanges];
         });
+
+        if ($result === null) {
+            return redirect()->route('purchase-orders.review', $reviewRouteParameters)
+                ->with('error', 'PO sudah diajukan atau diproses pengguna lain sehingga tidak bisa diedit.');
+        }
+
+        $quantityChanges = $result['quantity_changes'];
+        $purchaseOrder->refresh();
 
         AuditLogger::log('purchase_order.updated', 'Draft purchase order diedit.', $purchaseOrder, [
             'quantity_changes' => $quantityChanges,
@@ -618,13 +632,27 @@ class PurchaseOrderController extends Controller
             return back()->with('error', 'PO harus menyelesaikan persetujuan final sebelum di-launch.');
         }
 
-        $this->validatePurchaseOrderIntegrity($purchaseOrder);
+        $submitted = DB::transaction(function () use ($purchaseOrder) {
+            $purchaseOrder = PurchaseOrder::lockForUpdate()->findOrFail($purchaseOrder->id);
+            if ($purchaseOrder->status !== 'draft' || ! $purchaseOrder->approved_by) {
+                return false;
+            }
 
-        $purchaseOrder->update([
-            'status' => 'on_progress',
-            'submitted_by' => auth()->id(),
-            'submitted_at' => now(),
-        ]);
+            $this->validatePurchaseOrderIntegrity($purchaseOrder);
+            $purchaseOrder->update([
+                'status' => 'on_progress',
+                'submitted_by' => auth()->id(),
+                'submitted_at' => now(),
+            ]);
+
+            return true;
+        });
+
+        if (! $submitted) {
+            return back()->with('error', 'PO sudah berubah atau diproses pengguna lain sehingga tidak bisa di-launch.');
+        }
+
+        $purchaseOrder->refresh();
 
         AuditLogger::log('purchase_order.on_progress', 'Purchase order di-launch dan masih menunggu pengajuan final.', $purchaseOrder);
 
@@ -648,9 +676,13 @@ class PurchaseOrderController extends Controller
             return back()->with('error', 'PO harus menyelesaikan persetujuan final sebelum diajukan final.');
         }
 
-        $this->validatePurchaseOrderIntegrity($purchaseOrder);
+        $result = DB::transaction(function () use ($purchaseOrder) {
+            $purchaseOrder = PurchaseOrder::lockForUpdate()->findOrFail($purchaseOrder->id);
+            if ($purchaseOrder->status !== 'on_progress' || ! $purchaseOrder->approved_by) {
+                return null;
+            }
 
-        $directDispatch = DB::transaction(function () use ($purchaseOrder) {
+            $this->validatePurchaseOrderIntegrity($purchaseOrder);
             $purchaseOrder->update([
                 'status' => 'submitted',
                 'issued_by' => auth()->id(),
@@ -660,7 +692,7 @@ class PurchaseOrderController extends Controller
             $this->syncPurchaseRequestAfterPurchaseOrderStatusChange($purchaseRequest);
 
             if ($purchaseOrder->delivery_destination !== 'direct_site') {
-                return null;
+                return ['direct_dispatch' => null];
             }
 
             $purchaseOrder->loadMissing(['items.requestItem', 'purchaseRequest.camp']);
@@ -691,8 +723,15 @@ class PurchaseOrderController extends Controller
                 }
             }
 
-            return $dispatch;
+            return ['direct_dispatch' => $dispatch];
         });
+
+        if ($result === null) {
+            return back()->with('error', 'PO sudah berubah atau diproses pengguna lain sehingga tidak bisa diajukan final.');
+        }
+
+        $directDispatch = $result['direct_dispatch'];
+        $purchaseOrder->refresh();
 
         AuditLogger::log('purchase_order.submitted_final', 'Purchase order diajukan final untuk proses pembelian.', $purchaseOrder);
 

@@ -124,6 +124,17 @@ class DispatchStockControllerTest extends TestCase
         $this->assertSame(2, (int) $item->fresh()->stock_reserved);
 
         $this->actingAs($user)
+            ->post(route('dispatches.send', $dispatch->fresh()))
+            ->assertSessionHasErrors('dispatch');
+        $this->actingAs($user)
+            ->post(route('dispatches.cancel', $dispatch->fresh()))
+            ->assertSessionHasErrors('dispatch');
+
+        $this->assertSame('sent', $dispatch->fresh()->status);
+        $this->assertSame(0, (int) $item->fresh()->stock_on_hand);
+        $this->assertSame(2, (int) $item->fresh()->stock_reserved);
+
+        $this->actingAs($user)
             ->post(route('site-receipts.store', $dispatch), [
                 'items' => [[
                     'site_dispatch_item_id' => $dispatchItem->id,
@@ -135,6 +146,22 @@ class DispatchStockControllerTest extends TestCase
 
         $this->assertSame('received_good', $dispatch->fresh()->status);
         $this->assertSame(0, (int) $item->fresh()->stock_reserved);
+        $this->assertDatabaseHas('camp_stocks', [
+            'camp_id' => $camp->id,
+            'inventory_item_id' => $item->id,
+            'quantity' => 2,
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('site-receipts.store', $dispatch->fresh()), [
+                'items' => [[
+                    'site_dispatch_item_id' => $dispatchItem->id,
+                    'quantity_received' => 1,
+                    'condition' => 'good',
+                ]],
+            ])
+            ->assertSessionHas('error');
+
         $this->assertDatabaseHas('camp_stocks', [
             'camp_id' => $camp->id,
             'inventory_item_id' => $item->id,

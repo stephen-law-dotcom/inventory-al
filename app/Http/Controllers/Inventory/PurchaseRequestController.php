@@ -188,7 +188,14 @@ class PurchaseRequestController extends Controller
         $isPosting = $request->input('action') === 'post';
         $this->ensureCanAccessCamp(Camp::findOrFail($data['camp_id']));
 
-        DB::transaction(function () use ($data, $purchaseRequest, $isPosting) {
+        $updated = DB::transaction(function () use ($data, $purchaseRequest, $isPosting) {
+            $purchaseRequest = PurchaseRequest::with('camp')
+                ->lockForUpdate()
+                ->findOrFail($purchaseRequest->id);
+            if ($purchaseRequest->status !== 'draft') {
+                return false;
+            }
+
             $newCamp = Camp::findOrFail($data['camp_id']);
             $oldCompanyCode = DocumentNumberService::orderRequestCompanyCode($purchaseRequest->camp);
             $newCompanyCode = DocumentNumberService::orderRequestCompanyCode($newCamp);
@@ -220,7 +227,15 @@ class PurchaseRequestController extends Controller
             if ($isPosting) {
                 $this->workflow->markAsSubmitted($purchaseRequest);
             }
+
+            return true;
         });
+
+        if (! $updated) {
+            return redirect()->route('requests')->with('error', 'Pengajuan sudah diposting atau diproses pengguna lain sehingga tidak bisa diedit.');
+        }
+
+        $purchaseRequest->refresh();
 
         AuditLogger::log(
             $isPosting ? 'purchase_request.posted' : 'purchase_request.updated',
@@ -247,8 +262,21 @@ class PurchaseRequestController extends Controller
             return back()->with('error', 'Pengajuan yang sudah diposting tidak bisa dihapus.');
         }
 
-        AuditLogger::log('purchase_request.deleted', 'Draft pengajuan dihapus.', $purchaseRequest);
-        $purchaseRequest->delete();
+        $deleted = DB::transaction(function () use ($purchaseRequest) {
+            $purchaseRequest = PurchaseRequest::lockForUpdate()->findOrFail($purchaseRequest->id);
+            if ($purchaseRequest->status !== 'draft') {
+                return false;
+            }
+
+            AuditLogger::log('purchase_request.deleted', 'Draft pengajuan dihapus.', $purchaseRequest);
+            $purchaseRequest->delete();
+
+            return true;
+        });
+
+        if (! $deleted) {
+            return back()->with('error', 'Pengajuan sudah diposting atau diproses pengguna lain sehingga tidak bisa dihapus.');
+        }
 
         return back()->with('success', 'Draft pengajuan barang dihapus.');
     }
@@ -266,11 +294,25 @@ class PurchaseRequestController extends Controller
             return back()->with('error', 'Pengajuan ini sudah diposting.');
         }
 
-        if ($purchaseRequest->items()->count() === 0) {
-            return back()->with('error', 'Draft belum memiliki barang.');
+        $posted = DB::transaction(function () use ($purchaseRequest) {
+            $purchaseRequest = PurchaseRequest::lockForUpdate()->findOrFail($purchaseRequest->id);
+            if ($purchaseRequest->status !== 'draft') {
+                return false;
+            }
+            if ($purchaseRequest->items()->count() === 0) {
+                throw ValidationException::withMessages(['items' => 'Draft belum memiliki barang.']);
+            }
+
+            $this->workflow->markAsSubmitted($purchaseRequest);
+
+            return true;
+        });
+
+        if (! $posted) {
+            return back()->with('error', 'Pengajuan sudah diposting atau diproses pengguna lain.');
         }
 
-        $this->workflow->markAsSubmitted($purchaseRequest);
+        $purchaseRequest->refresh();
         AuditLogger::log('purchase_request.posted', 'Draft pengajuan diposting.', $purchaseRequest);
 
         return back()->with('success', 'Pengajuan barang diposting dan masuk tahap approval.');

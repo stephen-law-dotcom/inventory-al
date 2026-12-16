@@ -82,6 +82,21 @@ class GoodsReceiptCreditNoteControllerTest extends TestCase
         $this->assertSame(0, (int) $item->fresh()->stock_on_hand);
 
         $this->actingAs($user)
+            ->post(route('goods-receipts.store', $order->fresh()), [
+                'invoice_number' => 'INV-REF-DUPLICATE',
+                'received_by' => 'Warehouse Test',
+                'items' => [[
+                    'purchase_order_item_id' => $orderItem->id,
+                    'quantity_received' => 1,
+                    'condition' => 'good',
+                ]],
+            ])
+            ->assertSessionHas('error');
+
+        $this->assertSame(1, $orderItem->goodsReceiptItems()->count());
+        $this->assertSame(0, (int) $item->fresh()->stock_on_hand);
+
+        $this->actingAs($user)
             ->get(route('credit-notes', ['company_id' => $company->id]))
             ->assertOk()
             ->assertSee($creditNote->number);

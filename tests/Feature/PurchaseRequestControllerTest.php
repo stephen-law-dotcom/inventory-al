@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Inventory\PurchaseRequestController;
 use App\Models\Camp;
 use App\Models\Company;
 use App\Models\InventoryItem;
@@ -12,6 +13,7 @@ use App\Models\Unit;
 use App\Models\UnitOfMeasure;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Tests\TestCase;
 
 class PurchaseRequestControllerTest extends TestCase
@@ -101,6 +103,108 @@ class PurchaseRequestControllerTest extends TestCase
             ->get(route('vendor-prices.print', $requestItem->fresh()))
             ->assertOk()
             ->assertSee($item->name);
+    }
+
+    public function test_stale_draft_edit_cannot_change_an_order_request_that_was_already_posted(): void
+    {
+        [$admin, $company, $camp, $unit, $item] = $this->fixtures();
+        $purchaseRequest = PurchaseRequest::create([
+            'number' => '001/AML-OR/12-26',
+            'camp_id' => $camp->id,
+            'requested_at' => now()->toDateString(),
+            'requested_by' => $admin->name,
+            'purpose' => 'Tujuan awal',
+            'status' => 'draft',
+        ]);
+        $requestItem = $purchaseRequest->items()->create([
+            'unit_id' => $unit->id,
+            'inventory_item_id' => $item->id,
+            'quantity' => 2,
+            'uom' => $item->uom,
+            'status' => 'draft',
+        ]);
+        $stalePurchaseRequest = PurchaseRequest::with('camp')->findOrFail($purchaseRequest->id);
+
+        $purchaseRequest->update(['status' => 'submitted']);
+        $requestItem->update([
+            'status' => 'submitted',
+            'logistic_approval_status' => 'pending',
+        ]);
+
+        $httpRequest = Request::create('/order-requests/'.$purchaseRequest->id, 'PUT', [
+            'company_id' => $company->id,
+            'camp_id' => $camp->id,
+            'purpose' => 'Ditimpa dari form lama',
+            'action' => 'save_draft',
+            'items' => [[
+                'id' => $requestItem->id,
+                'unit_id' => $unit->id,
+                'inventory_item_id' => $item->id,
+                'quantity' => 9,
+                'uom' => $item->uom,
+            ]],
+        ]);
+        $httpRequest->setLaravelSession(app('session')->driver());
+        $httpRequest->setUserResolver(fn () => $admin);
+
+        $this->actingAs($admin);
+        app(PurchaseRequestController::class)->update($httpRequest, $stalePurchaseRequest);
+
+        $this->assertDatabaseHas('purchase_requests', [
+            'id' => $purchaseRequest->id,
+            'status' => 'submitted',
+            'purpose' => 'Tujuan awal',
+        ]);
+        $this->assertDatabaseHas('purchase_request_items', [
+            'id' => $requestItem->id,
+            'status' => 'submitted',
+            'quantity' => 2,
+        ]);
+    }
+
+    public function test_stale_post_and_delete_actions_cannot_override_a_processed_order_request(): void
+    {
+        [$admin, , $camp, $unit, $item] = $this->fixtures();
+        $purchaseRequest = PurchaseRequest::create([
+            'number' => '002/AML-OR/12-26',
+            'camp_id' => $camp->id,
+            'requested_at' => now()->toDateString(),
+            'requested_by' => $admin->name,
+            'status' => 'draft',
+        ]);
+        $requestItem = $purchaseRequest->items()->create([
+            'unit_id' => $unit->id,
+            'inventory_item_id' => $item->id,
+            'quantity' => 2,
+            'uom' => $item->uom,
+            'status' => 'draft',
+        ]);
+        $staleForPost = PurchaseRequest::with('camp')->findOrFail($purchaseRequest->id);
+        $staleForDelete = PurchaseRequest::with('camp')->findOrFail($purchaseRequest->id);
+
+        $purchaseRequest->update([
+            'status' => 'logistic_checked',
+            'logistic_approval_status' => 'approved',
+        ]);
+        $requestItem->update([
+            'status' => 'logistic_checked',
+            'logistic_approval_status' => 'approved',
+        ]);
+
+        $this->actingAs($admin);
+        app(PurchaseRequestController::class)->post($staleForPost);
+        app(PurchaseRequestController::class)->destroy($staleForDelete);
+
+        $this->assertDatabaseHas('purchase_requests', [
+            'id' => $purchaseRequest->id,
+            'status' => 'logistic_checked',
+            'logistic_approval_status' => 'approved',
+        ]);
+        $this->assertDatabaseHas('purchase_request_items', [
+            'id' => $requestItem->id,
+            'status' => 'logistic_checked',
+            'logistic_approval_status' => 'approved',
+        ]);
     }
 
     private function fixtures(): array

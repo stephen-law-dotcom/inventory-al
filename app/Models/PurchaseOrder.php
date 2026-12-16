@@ -36,6 +36,9 @@ class PurchaseOrder extends Model
         'actual_exchange_rate_date' => 'date',
     ];
 
+    /**
+     * Mengonversi grand total PO ke rupiah menggunakan snapshot kurs dokumen.
+     */
     public function grandTotalIdr(): float
     {
         return (float) $this->grand_total * (float) ($this->exchange_rate ?: 1);

@@ -11,6 +11,7 @@ use App\Services\PurchaseOrderWorkflowService;
 use App\Services\PurchaseRequestWorkflowService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class PurchaseOrderApprovalController extends Controller
 {
@@ -19,6 +20,9 @@ class PurchaseOrderApprovalController extends Controller
         private readonly PurchaseRequestWorkflowService $purchaseRequestWorkflow,
     ) {}
 
+    /**
+     * Mengunci alokasi draft dan mengajukan PO kepada Kepala Divisi Purchasing.
+     */
     public function proposePurchaseOrder(PurchaseOrder $purchaseOrder)
     {
         $this->ensurePermission('purchase_orders.manage');
@@ -57,6 +61,9 @@ class PurchaseOrderApprovalController extends Controller
         return back()->with('success', 'PO diajukan kepada Kepala Divisi Purchasing untuk diperiksa.');
     }
 
+    /**
+     * Mencatat pemeriksaan Kepala Purchasing dan menentukan kebutuhan approval Direktur.
+     */
     public function checkPurchaseOrder(Request $request, PurchaseOrder $purchaseOrder)
     {
         $this->ensurePermission('purchase_orders.check');
@@ -102,6 +109,9 @@ class PurchaseOrderApprovalController extends Controller
         return back()->with('success', 'PO diperiksa dan diteruskan ke PPIC untuk review jalur persetujuan.');
     }
 
+    /**
+     * Memberikan approval delegasi atau meneruskan PO di atas batas kepada Direktur.
+     */
     public function reviewPurchaseOrderByPpic(Request $request, PurchaseOrder $purchaseOrder)
     {
         $this->ensurePermission('purchase_orders.ppic_review');
@@ -152,6 +162,9 @@ class PurchaseOrderApprovalController extends Controller
         return back()->with('success', 'Review PPIC selesai. PO diteruskan ke Direktur Utama.');
     }
 
+    /**
+     * Menyelesaikan approval final untuk PO yang wajib disetujui Direktur Utama.
+     */
     public function approvePurchaseOrder(Request $request, PurchaseOrder $purchaseOrder)
     {
         $this->ensurePermission('purchase_orders.approve');
@@ -200,20 +213,21 @@ class PurchaseOrderApprovalController extends Controller
         return back()->with('success', 'PO disetujui Direktur Utama dan siap diterbitkan.');
     }
 
+    /**
+     * Mengembalikan PO ke draft untuk revisi tanpa menghentikan proses pengadaan.
+     */
     public function rejectPurchaseOrder(Request $request, PurchaseOrder $purchaseOrder)
     {
         $purchaseOrder->loadMissing('purchaseRequest.camp');
         $this->ensureCanAccessCamp($purchaseOrder->purchaseRequest->camp);
 
-        $data = $request->validate([
-            'rejection_note' => ['required', 'string', 'min:3', 'max:2000'],
-        ]);
+        $data = $this->rejectionData($request);
 
         $user = auth()->user();
         $result = DB::transaction(function () use ($purchaseOrder, $user, $data) {
             $lockedPurchaseOrder = PurchaseOrder::lockForUpdate()->findOrFail($purchaseOrder->id);
             $stage = $this->purchaseOrderRejectionStage($lockedPurchaseOrder, $user);
-            if (! $stage) {
+            if (! $stage || $stage !== $data['expected_stage']) {
                 return null;
             }
 
@@ -257,14 +271,15 @@ class PurchaseOrderApprovalController extends Controller
         return redirect()->route('purchase-orders.review', $purchaseOrder)->with('error', 'PO direject dan dikembalikan menjadi draft untuk diperbaiki.');
     }
 
+    /**
+     * Menolak PO secara permanen dan memindahkannya ke riwayat transaksi.
+     */
     public function declinePurchaseOrder(Request $request, PurchaseOrder $purchaseOrder)
     {
         $purchaseOrder->loadMissing('purchaseRequest.camp');
         $this->ensureCanAccessCamp($purchaseOrder->purchaseRequest->camp);
 
-        $data = $request->validate([
-            'rejection_note' => ['required', 'string', 'min:3', 'max:2000'],
-        ]);
+        $data = $this->rejectionData($request);
 
         $user = auth()->user();
         $result = DB::transaction(function () use ($purchaseOrder, $user, $data) {
@@ -272,7 +287,7 @@ class PurchaseOrderApprovalController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($purchaseOrder->id);
             $stage = $this->purchaseOrderRejectionStage($lockedPurchaseOrder, $user);
-            if (! $stage) {
+            if (! $stage || $stage !== $data['expected_stage']) {
                 return null;
             }
 
@@ -318,6 +333,9 @@ class PurchaseOrderApprovalController extends Controller
         $this->purchaseOrderWorkflow->validateIntegrity($purchaseOrder);
     }
 
+    /**
+     * Memvalidasi perubahan quantity dan alasan yang dikirim pada tahap approval.
+     */
     private function approvalQuantityData(Request $request): array
     {
         return $request->validate([
@@ -327,6 +345,18 @@ class PurchaseOrderApprovalController extends Controller
         ]);
     }
 
+    /** Memastikan keputusan reject masih berasal dari tahap yang sedang dikunci. */
+    private function rejectionData(Request $request): array
+    {
+        return $request->validate([
+            'expected_stage' => ['required', Rule::in(['head_purchasing', 'ppic', 'main_director'])],
+            'rejection_note' => ['required', 'string', 'min:3', 'max:2000'],
+        ]);
+    }
+
+    /**
+     * Menerapkan perubahan quantity lalu menyinkronkan kembali status Order Request.
+     */
     private function applyApprovalQuantityChanges(PurchaseOrder $purchaseOrder, array $data): array
     {
         $changes = $this->purchaseOrderWorkflow->applyApprovalQuantityAdjustments(
@@ -345,6 +375,9 @@ class PurchaseOrderApprovalController extends Controller
         return $changes;
     }
 
+    /**
+     * Mencatat audit ketika quantity PO diubah oleh pemeriksa atau approver.
+     */
     private function logApprovalQuantityChanges(PurchaseOrder $purchaseOrder, array $changes, ?string $reason): void
     {
         if ($changes === []) {
@@ -359,6 +392,9 @@ class PurchaseOrderApprovalController extends Controller
         );
     }
 
+    /**
+     * Menentukan tahap penolakan berdasarkan posisi workflow dan permission pengguna.
+     */
     private function purchaseOrderRejectionStage(PurchaseOrder $purchaseOrder, $user): ?string
     {
         return match (true) {
@@ -382,6 +418,9 @@ class PurchaseOrderApprovalController extends Controller
         };
     }
 
+    /**
+     * Menghitung nilai kumulatif semua PO aktif dari OR yang sama dalam rupiah.
+     */
     private function purchaseOrderApprovalAmountIdr(PurchaseOrder $purchaseOrder): float
     {
         return round((float) PurchaseOrder::query()
@@ -392,6 +431,9 @@ class PurchaseOrderApprovalController extends Controller
             ->sum(fn (PurchaseOrder $order) => $order->grandTotalIdr()), 2);
     }
 
+    /**
+     * Mengambil batas nilai PO yang memerlukan approval Direktur dari konfigurasi.
+     */
     private function purchaseOrderDirectorThresholdIdr(): float
     {
         return (float) config('procurement.purchase_order_director_threshold_idr', 10000000);

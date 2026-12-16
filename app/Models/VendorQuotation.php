@@ -15,11 +15,17 @@ class VendorQuotation extends Model
         'exchange_rate_date' => 'date',
     ];
 
+    /**
+     * Mengonversi harga satuan penawaran ke rupiah menggunakan kurs tersimpan.
+     */
     public function unitPriceIdr(): float
     {
         return (float) $this->unit_price * (float) ($this->exchange_rate ?: 1);
     }
 
+    /**
+     * Menghitung nilai rupiah berdasarkan quantity tertentu atau quantity terpilih.
+     */
     public function totalIdr(?int $quantity = null): float
     {
         return $this->unitPriceIdr() * ($quantity ?? (int) $this->selected_quantity);

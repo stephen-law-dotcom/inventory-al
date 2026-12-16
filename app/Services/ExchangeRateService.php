@@ -10,11 +10,17 @@ use RuntimeException;
 
 class ExchangeRateService
 {
+    /**
+     * Mengambil daftar mata uang yang diizinkan oleh konfigurasi aplikasi.
+     */
     public function currencies(): array
     {
         return config('currencies.supported', ['IDR' => 'Rupiah']);
     }
 
+    /**
+     * Mengambil kurs terbaru atau fallback terakhir yang masih layak digunakan.
+     */
     public function latest(string $currencyCode, bool $refresh = false): array
     {
         $currencyCode = strtoupper($currencyCode);
@@ -51,11 +57,17 @@ class ExchangeRateService
         }
     }
 
+    /**
+     * Menghitung persentase selisih kurs yang digunakan terhadap kurs referensi.
+     */
     public function deviationPercent(float $referenceRate, float $appliedRate): float
     {
         return $referenceRate > 0 ? abs($appliedRate - $referenceRate) / $referenceRate * 100 : 0;
     }
 
+    /**
+     * Meminta kurs terbaru dari Frankfurter dan menyimpan hasil sukses terakhir.
+     */
     private function fetchLatestRate(string $currencyCode): array
     {
         $endpoint = rtrim((string) config('currencies.frankfurter_endpoint'), '/');
@@ -82,6 +94,9 @@ class ExchangeRateService
         return $rate;
     }
 
+    /**
+     * Memvalidasi struktur respons API sebelum kurs digunakan oleh aplikasi.
+     */
     public function parseRate(mixed $payload, string $expectedCurrency): array
     {
         if (! is_array($payload)) {
@@ -133,6 +148,9 @@ class ExchangeRateService
         return 'frankfurter-exchange-rate.last-successful.'.strtolower($currencyCode).'.idr';
     }
 
+    /**
+     * Memastikan fallback kurs masih valid dalam batas hari kerja konfigurasi.
+     */
     private function canUseLastSuccessfulRate(mixed $rate): bool
     {
         if (! is_array($rate) || empty($rate['date']) || (float) ($rate['rate'] ?? 0) <= 0) {

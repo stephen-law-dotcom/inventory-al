@@ -8,6 +8,7 @@ use App\Services\AuditLogger;
 use App\Services\PurchaseRequestWorkflowService;
 use App\Services\VendorQuotationService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class VendorProcurementApprovalController extends Controller
@@ -17,6 +18,9 @@ class VendorProcurementApprovalController extends Controller
         private readonly VendorQuotationService $quotations,
     ) {}
 
+    /**
+     * Mengajukan alokasi vendor final kepada Kepala Peralatan untuk diperiksa.
+     */
     public function submit(PurchaseRequestItem $purchaseRequestItem)
     {
         $this->ensurePermission('vendor_prices.manage');
@@ -57,6 +61,9 @@ class VendorProcurementApprovalController extends Controller
         return back()->with('success', 'Permintaan pengadaan barang diajukan ke Kepala Peralatan.');
     }
 
+    /**
+     * Menyetujui alokasi dan quantity pada tahap Kepala Peralatan.
+     */
     public function approveEquipment(Request $request, PurchaseRequestItem $purchaseRequestItem)
     {
         abort_unless(auth()->user()?->loadMissing('role')->canApproveEquipment(), 403);
@@ -103,6 +110,9 @@ class VendorProcurementApprovalController extends Controller
         return back()->with('success', 'Permintaan pengadaan diteruskan ke Direktur.');
     }
 
+    /**
+     * Memberikan persetujuan akhir Direktur agar barang siap dibuatkan PO.
+     */
     public function approveDirector(Request $request, PurchaseRequestItem $purchaseRequestItem)
     {
         abort_unless(auth()->user()?->loadMissing('role')->canApproveDirector(), 403);
@@ -150,21 +160,31 @@ class VendorProcurementApprovalController extends Controller
         return back()->with('success', 'Permintaan pengadaan disetujui dan siap dibuatkan PO.');
     }
 
+    /**
+     * Menolak pengajuan pada tahap aktif dan menghentikan proses barang tersebut.
+     */
     public function reject(Request $request, PurchaseRequestItem $purchaseRequestItem)
     {
         $user = auth()->user()?->loadMissing('role');
+        $data = $request->validate([
+            'expected_stage' => ['required', Rule::in(['pending_equipment', 'pending_director'])],
+            'procurement_rejection_note' => ['required', 'string', 'max:1000'],
+        ]);
         abort_unless(
-            ($purchaseRequestItem->procurement_approval_status === 'pending_equipment' && $user?->canApproveEquipment())
-            || ($purchaseRequestItem->procurement_approval_status === 'pending_director' && $user?->canApproveDirector()),
+            ($data['expected_stage'] === 'pending_equipment' && $user?->canApproveEquipment())
+            || ($data['expected_stage'] === 'pending_director' && $user?->canApproveDirector()),
             403
         );
         $this->ensureCanAccessItem($purchaseRequestItem);
-        $data = $request->validate(['procurement_rejection_note' => ['required', 'string', 'max:1000']]);
         $rejectedAtEquipment = false;
 
         $purchaseRequestItem = $this->requestWorkflow->transitionItemWithLock($purchaseRequestItem, function ($item) use ($data, $user, &$rejectedAtEquipment) {
-            $canReject = ($item->procurement_approval_status === 'pending_equipment' && $user?->canApproveEquipment())
-                || ($item->procurement_approval_status === 'pending_director' && $user?->canApproveDirector());
+            if ($item->procurement_approval_status !== $data['expected_stage']) {
+                return false;
+            }
+
+            $canReject = ($data['expected_stage'] === 'pending_equipment' && $user?->canApproveEquipment())
+                || ($data['expected_stage'] === 'pending_director' && $user?->canApproveDirector());
             if (! $canReject) {
                 return false;
             }

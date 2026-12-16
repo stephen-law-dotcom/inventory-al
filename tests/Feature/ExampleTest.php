@@ -2085,6 +2085,7 @@ class ExampleTest extends TestCase
 
         $this->actingAs($user)
             ->post(route('request-items.procurement-reject', $requestItem), [
+                'expected_stage' => 'pending_director',
                 'procurement_rejection_note' => 'Pengadaan tidak dilanjutkan.',
             ])
             ->assertSessionHas('success');
@@ -2436,6 +2437,7 @@ class ExampleTest extends TestCase
 
         $this->actingAs($headPurchasing)
             ->post(route('purchase-orders.decline', $purchaseOrder), [
+                'expected_stage' => 'head_purchasing',
                 'rejection_note' => 'Pengadaan tidak dilanjutkan karena kebutuhan dibatalkan.',
             ])
             ->assertRedirect(route('purchase-orders', [
@@ -2492,6 +2494,7 @@ class ExampleTest extends TestCase
 
         $this->actingAs($director)
             ->post(route('purchase-orders.decline', $purchaseOrder->fresh()), [
+                'expected_stage' => 'main_director',
                 'rejection_note' => 'Direktur menghentikan pengadaan ini.',
             ])
             ->assertSessionHas('success');
@@ -2744,6 +2747,7 @@ class ExampleTest extends TestCase
 
         $this->actingAs($user)
             ->post(route('purchase-orders.reject', $purchaseOrder), [
+                'expected_stage' => 'head_purchasing',
                 'rejection_note' => 'Harga dan jadwal pengiriman perlu diperbaiki.',
             ])
             ->assertSessionHas('error');
@@ -2788,6 +2792,7 @@ class ExampleTest extends TestCase
 
         $this->actingAs($user)
             ->post(route('purchase-orders.reject', $purchaseOrder->fresh()), [
+                'expected_stage' => 'main_director',
                 'rejection_note' => 'Direktur meminta penyesuaian termin pembelian.',
             ])
             ->assertSessionHas('error');

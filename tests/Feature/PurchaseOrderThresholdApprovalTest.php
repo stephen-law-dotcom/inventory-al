@@ -120,6 +120,31 @@ class PurchaseOrderThresholdApprovalTest extends TestCase
         $this->assertSame($admin->id, $purchaseOrder->fresh()->approved_by);
     }
 
+    public function test_stale_rejection_cannot_override_purchase_order_that_advanced_stage(): void
+    {
+        [$purchasing, $headPurchasing, , , , $admin] = $this->approvalUsers();
+        $purchaseOrder = $this->purchaseOrder(10000001);
+
+        $this->actingAs($purchasing)
+            ->post(route('purchase-orders.propose', $purchaseOrder))
+            ->assertSessionHas('success');
+        $this->actingAs($headPurchasing)
+            ->post(route('purchase-orders.check', $purchaseOrder->fresh()))
+            ->assertSessionHas('success');
+
+        $this->actingAs($admin)
+            ->post(route('purchase-orders.reject', $purchaseOrder->fresh()), [
+                'expected_stage' => 'head_purchasing',
+                'rejection_note' => 'Keputusan lama tidak boleh menimpa tahap berikutnya.',
+            ])
+            ->assertSessionHas('error');
+
+        $purchaseOrder->refresh();
+        $this->assertSame($headPurchasing->id, $purchaseOrder->checked_by);
+        $this->assertNull($purchaseOrder->rejected_by);
+        $this->assertNull($purchaseOrder->rejection_note);
+    }
+
     public function test_foreign_currency_threshold_uses_locked_idr_value(): void
     {
         [$purchasing, $headPurchasing] = $this->approvalUsers();
@@ -513,6 +538,7 @@ class PurchaseOrderThresholdApprovalTest extends TestCase
         $this->assertSame(2, VendorQuotation::where('purchase_request_item_id', $requestItem->id)->count());
         $this->actingAs($headPurchasing)
             ->post(route('purchase-orders.reject', $purchaseOrder->fresh()), [
+                'expected_stage' => 'head_purchasing',
                 'rejection_note' => 'Kuantitas perlu diperiksa kembali.',
             ])
             ->assertSessionHas('error');

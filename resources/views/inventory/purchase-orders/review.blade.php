@@ -406,6 +406,7 @@
                         </form>
                         <form class="reject-form" method="post" action="{{ route('purchase-orders.reject', $purchaseOrder) }}">
                             @csrf
+                            <input type="hidden" name="expected_stage" value="head_purchasing">
                             <input name="rejection_note" placeholder="Alasan pengembalian atau penolakan" required maxlength="2000">
                             <button type="submit" onclick="return confirm('Kembalikan PO {{ $purchaseOrder->number }} ke Purchasing untuk direvisi?')">Kembalikan untuk Revisi</button>
                             <button class="decline-button" type="submit" formaction="{{ route('purchase-orders.decline', $purchaseOrder) }}" onclick="return confirm('Tolak PO {{ $purchaseOrder->number }} secara permanen? Proses pengadaan akan dihentikan.')">Tolak PO</button>
@@ -419,6 +420,7 @@
                         </form>
                         <form class="reject-form" method="post" action="{{ route('purchase-orders.reject', $purchaseOrder) }}">
                             @csrf
+                            <input type="hidden" name="expected_stage" value="ppic">
                             <input name="rejection_note" placeholder="Alasan pengembalian atau penolakan" required maxlength="2000">
                             <button type="submit" onclick="return confirm('Kembalikan PO {{ $purchaseOrder->number }} ke Purchasing untuk direvisi?')">Kembalikan untuk Revisi</button>
                             <button class="decline-button" type="submit" formaction="{{ route('purchase-orders.decline', $purchaseOrder) }}" onclick="return confirm('Tolak PO {{ $purchaseOrder->number }} secara permanen? Proses pengadaan akan dihentikan.')">Tolak PO</button>
@@ -432,6 +434,7 @@
                         </form>
                         <form class="reject-form" method="post" action="{{ route('purchase-orders.reject', $purchaseOrder) }}">
                             @csrf
+                            <input type="hidden" name="expected_stage" value="main_director">
                             <input name="rejection_note" placeholder="Alasan pengembalian atau penolakan" required maxlength="2000">
                             <button type="submit" onclick="return confirm('Kembalikan PO {{ $purchaseOrder->number }} ke Purchasing untuk direvisi?')">Kembalikan untuk Revisi</button>
                             <button class="decline-button" type="submit" formaction="{{ route('purchase-orders.decline', $purchaseOrder) }}" onclick="return confirm('Tolak PO {{ $purchaseOrder->number }} secara permanen? Proses pengadaan akan dihentikan.')">Tolak PO</button>

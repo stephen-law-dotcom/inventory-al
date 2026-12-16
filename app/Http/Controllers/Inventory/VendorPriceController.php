@@ -28,6 +28,9 @@ class VendorPriceController extends Controller
         private readonly VendorQuotationService $quotations,
     ) {}
 
+    /**
+     * Menampilkan worklist harga vendor sesuai akses perusahaan dan camp pengguna.
+     */
     public function index()
     {
         $this->ensureCanViewWorkflow();
@@ -35,6 +38,9 @@ class VendorPriceController extends Controller
         return view('inventory.vendor-prices.index', $this->indexData());
     }
 
+    /**
+     * Mengambil kurs referensi terbaru untuk mata uang penawaran yang dipilih.
+     */
     public function latestExchangeRate(Request $request)
     {
         $user = auth()->user()?->loadMissing('role');
@@ -60,6 +66,9 @@ class VendorPriceController extends Controller
         }
     }
 
+    /**
+     * Menampilkan seluruh penawaran dan alokasi vendor untuk satu barang OR.
+     */
     public function review(PurchaseRequestItem $purchaseRequestItem)
     {
         $this->ensureCanViewWorkflow();
@@ -88,6 +97,9 @@ class VendorPriceController extends Controller
         ]);
     }
 
+    /**
+     * Menyiapkan perbandingan harga vendor untuk dicetak.
+     */
     public function print(PurchaseRequestItem $purchaseRequestItem)
     {
         $this->ensureCanViewWorkflow();
@@ -110,6 +122,9 @@ class VendorPriceController extends Controller
         ]);
     }
 
+    /**
+     * Menyimpan satu atau beberapa penawaran selama barang belum masuk PO.
+     */
     public function storeQuotation(Request $request, PurchaseRequestItem $purchaseRequestItem)
     {
         $this->ensurePermission('vendor_prices.manage');
@@ -191,6 +206,9 @@ class VendorPriceController extends Controller
         return back()->with('success', 'Harga vendor dicatat. Ranking harga sudah tampil, silakan pilih vendor final secara manual.');
     }
 
+    /**
+     * Memilih satu penawaran dan mengalokasikan quantity awal kepada vendor tersebut.
+     */
     public function selectQuotation(VendorQuotation $vendorQuotation)
     {
         $this->ensureCanChooseQuotation();
@@ -243,6 +261,9 @@ class VendorPriceController extends Controller
         return back()->with('success', 'Vendor final dipilih: '.$vendorQuotation->vendor->name.'.');
     }
 
+    /**
+     * Membagi quantity barang ke satu atau beberapa vendor dalam batas yang diizinkan.
+     */
     public function updateAllocation(Request $request, PurchaseRequestItem $purchaseRequestItem)
     {
         $this->ensureCanChooseQuotation();
@@ -295,6 +316,9 @@ class VendorPriceController extends Controller
             : 'Alokasi vendor final disimpan. Item bisa dibagi ke beberapa vendor saat PO dibuat.');
     }
 
+    /**
+     * Menyiapkan tab proses, filter, pagination, dan ringkasan halaman harga vendor.
+     */
     private function indexData(): array
     {
         $user = auth()->user()->loadMissing('role');
@@ -341,6 +365,9 @@ class VendorPriceController extends Controller
         ];
     }
 
+    /**
+     * Mengembalikan status approval pengadaan ke awal setelah pilihan vendor berubah.
+     */
     private function selectionPayload(float $finalTotal): array
     {
         return [
@@ -362,6 +389,9 @@ class VendorPriceController extends Controller
         ];
     }
 
+    /**
+     * Mendefinisikan validasi penawaran tunggal maupun beberapa vendor sekaligus.
+     */
     private function quotationRules(): array
     {
         $currencies = Rule::in(array_keys($this->exchangeRates->currencies()));

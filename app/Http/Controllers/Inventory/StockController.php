@@ -17,6 +17,9 @@ use App\Models\User;
 
 class StockController extends Controller
 {
+    /**
+     * Menampilkan ringkasan stok gudang dan stok setiap camp.
+     */
     public function stock()
     {
         $this->ensurePermission('stock.view');
@@ -24,6 +27,9 @@ class StockController extends Controller
         return view('inventory.stock.index', $this->indexData());
     }
 
+    /**
+     * Menggabungkan jejak PO, penerimaan, pengiriman, pemakaian, CN, dan opname.
+     */
     public function reviewStockItem(InventoryItem $inventoryItem)
     {
         $this->ensurePermission('stock.view');
@@ -138,6 +144,9 @@ class StockController extends Controller
         ]);
     }
 
+    /**
+     * Menyiapkan saldo gudang dan camp sesuai cakupan akses pengguna.
+     */
     private function indexData(): array
     {
         $user = auth()->user()->loadMissing('role');

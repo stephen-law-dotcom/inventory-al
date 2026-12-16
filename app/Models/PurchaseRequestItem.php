@@ -58,16 +58,25 @@ class PurchaseRequestItem extends Model
         return $this->belongsTo(CreditNoteItem::class, 'source_credit_note_item_id');
     }
 
+    /**
+     * Mengambil quantity final hasil approval pengadaan dengan batas minimum satu.
+     */
     public function approvedQuantity(): int
     {
         return max(1, (int) ($this->approved_quantity ?? $this->quantity));
     }
 
+    /**
+     * Mengambil quantity yang telah disetujui Kepala Peralatan.
+     */
     public function equipmentApprovedQuantity(): int
     {
         return max(1, (int) ($this->equipment_approved_quantity ?? $this->quantity));
     }
 
+    /**
+     * Menentukan batas quantity yang boleh dialokasikan sesuai tahap approval pengadaan.
+     */
     public function allocationLimit(): int
     {
         return match ($this->procurement_approval_status) {
@@ -77,6 +86,9 @@ class PurchaseRequestItem extends Model
         };
     }
 
+    /**
+     * Memeriksa apakah quantity final yang disetujui lebih kecil dari permintaan awal.
+     */
     public function isPartiallyApproved(): bool
     {
         return $this->procurement_approval_status === 'approved'

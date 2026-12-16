@@ -18,6 +18,9 @@ class UsageController extends Controller
 {
     public function __construct(private readonly InventoryPageContextService $pages) {}
 
+    /**
+     * Menampilkan transaksi pemakaian sesuai camp yang boleh diakses pengguna.
+     */
     public function index()
     {
         $this->ensurePermission('usage.view');
@@ -25,6 +28,9 @@ class UsageController extends Controller
         return view('inventory.usage.index', $this->pageData());
     }
 
+    /**
+     * Membuka halaman pemakaian dalam mode pencatatan transaksi baru.
+     */
     public function create()
     {
         $this->ensurePermission('usage.manage');
@@ -32,7 +38,9 @@ class UsageController extends Controller
         return view('inventory.usage.index', $this->pageData(['createUsage' => true]));
     }
 
-    /** Record unit usage and reduce the related camp stock atomically. */
+    /**
+     * Mencatat pemakaian dan mengurangi stok camp dalam satu transaksi database.
+     */
     public function storeUsageLog(Request $request)
     {
         $this->ensurePermission('usage.manage');
@@ -87,6 +95,9 @@ class UsageController extends Controller
         abort_unless(auth()->user()?->loadMissing('role')->hasPermission($permission), 403);
     }
 
+    /**
+     * Menyiapkan ringkasan, filter, pilihan unit, barang, dan saldo stok camp.
+     */
     private function pageData(array $extra = []): array
     {
         $scope = $this->pages->scope();

@@ -14,6 +14,9 @@ class CreditNoteItem extends Model
         'exchange_rate' => 'decimal:6',
     ];
 
+    /**
+     * Mengonversi nilai detail Credit Note ke rupiah memakai kurs tersimpan.
+     */
     public function totalIdr(): float
     {
         return (float) $this->total * (float) ($this->exchange_rate ?: 1);

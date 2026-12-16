@@ -15,6 +15,9 @@ class UsageRowsImport implements ToCollection, WithHeadingRow
         $this->rows = collect();
     }
 
+    /**
+     * Menyimpan koleksi pertama dan mengabaikan sheet tambahan dalam file.
+     */
     public function collection(Collection $rows): void
     {
         if ($this->rows->isEmpty()) {

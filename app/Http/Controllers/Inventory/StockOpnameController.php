@@ -24,6 +24,7 @@ class StockOpnameController extends Controller
 {
     public function __construct(private readonly InventoryPageContextService $pages) {}
 
+    /** Menampilkan worklist dan riwayat stock opname yang dapat diakses pengguna. */
     public function stockOpname()
     {
         $this->ensurePermission('stock_opname.view');
@@ -31,6 +32,7 @@ class StockOpnameController extends Controller
         return view('inventory.stock-opname.index', $this->pageData());
     }
 
+    /** Menyiapkan form penghitungan fisik sesuai cakupan perusahaan dan camp pengguna. */
     public function createStockOpname()
     {
         $this->ensurePermission('stock_opname.manage');
@@ -70,6 +72,7 @@ class StockOpnameController extends Controller
         ]);
     }
 
+    /** Membuka kembali draft atau dokumen yang dikembalikan untuk dihitung ulang. */
     public function editStockOpname(StockOpname $stockOpname)
     {
         $this->ensurePermission('stock_opname.manage');
@@ -110,6 +113,7 @@ class StockOpnameController extends Controller
         ]);
     }
 
+    /** Menampilkan jejak pemakaian dan pergerakan stok sebuah barang. */
     public function stockOpnameItemHistory(InventoryItem $inventoryItem)
     {
         $this->ensurePermission('stock_opname.view');
@@ -129,6 +133,7 @@ class StockOpnameController extends Controller
         ]);
     }
 
+    /** Menyimpan stock opname baru sebagai draft atau langsung mengajukannya. */
     public function storeStockOpname(Request $request)
     {
         $this->ensurePermission('stock_opname.manage');
@@ -137,6 +142,7 @@ class StockOpnameController extends Controller
         return $this->saveResponse($stockOpname, $data);
     }
 
+    /** Memperbarui dokumen selama statusnya masih dapat diedit. */
     public function updateStockOpname(Request $request, StockOpname $stockOpname)
     {
         $this->ensurePermission('stock_opname.manage');
@@ -147,6 +153,7 @@ class StockOpnameController extends Controller
         return $this->saveResponse($stockOpname, $data);
     }
 
+    /** Mengajukan draft setelah memastikan saldo sistem belum berubah sejak dihitung. */
     public function submitStockOpname(StockOpname $stockOpname)
     {
         $this->ensurePermission('stock_opname.manage');
@@ -196,6 +203,7 @@ class StockOpnameController extends Controller
         return redirect()->route('stock-opname')->with('success', 'Stock opname diajukan untuk pemeriksaan.');
     }
 
+    /** Menerima selisih satu barang dan menyiapkan dokumen untuk posting jika review selesai. */
     public function acceptStockOpnameTolerance(Request $request, StockOpnameItem $stockOpnameItem)
     {
         $stockOpnameItem->loadMissing('stockOpname');
@@ -234,6 +242,7 @@ class StockOpnameController extends Controller
         return back()->with('success', 'Selisih diterima. Stok belum berubah sampai posting final.');
     }
 
+    /** Menolak selisih satu barang dan mengembalikan seluruh dokumen untuk hitung ulang. */
     public function rejectStockOpnameTolerance(Request $request, StockOpnameItem $stockOpnameItem)
     {
         $stockOpnameItem->loadMissing('stockOpname');
@@ -269,6 +278,7 @@ class StockOpnameController extends Controller
         return back()->with('success', 'Selisih ditolak. Dokumen dikembalikan untuk hitung ulang dan stok tidak berubah.');
     }
 
+    /** Menyesuaikan saldo lokasi ke hasil fisik setelah pemeriksaan akhir terhadap perubahan stok. */
     public function postStockOpname(StockOpname $stockOpname)
     {
         $this->ensureCanPost($stockOpname);
@@ -330,6 +340,10 @@ class StockOpnameController extends Controller
         return redirect()->route('stock-opname')->with('success', 'Stock opname berhasil diposting dan stok lokasi disesuaikan.');
     }
 
+    /**
+     * Menyimpan snapshot stok sistem dan hasil fisik setiap barang dalam satu transaksi.
+     * Snapshot dipakai untuk mendeteksi perubahan saldo sebelum dokumen diposting.
+     */
     private function saveDraft(Request $request, ?StockOpname $stockOpname = null): array
     {
         $data = $request->validate([
@@ -453,6 +467,7 @@ class StockOpnameController extends Controller
         return redirect()->route('stock-opname')->with('success', 'Stock opname diajukan. Selisih harus diperiksa sebelum posting final.');
     }
 
+    /** Mengunci dan membaca saldo terbaru dari gudang kantor atau camp tujuan opname. */
     private function lockedBalance(StockOpname $stockOpname, InventoryItem $inventoryItem): float
     {
         if ($stockOpname->camp_id) {

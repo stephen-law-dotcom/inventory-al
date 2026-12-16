@@ -30,6 +30,9 @@ class CreditNoteController extends Controller
         private readonly CreditNotePresentationService $presentation,
     ) {}
 
+    /**
+     * Menampilkan daftar Credit Note aktif dan riwayatnya sesuai cakupan pengguna.
+     */
     public function creditNotes()
     {
         $this->ensurePermission('credit_notes.view');
@@ -37,6 +40,9 @@ class CreditNoteController extends Controller
         return view('inventory.credit-notes.index', $this->indexData());
     }
 
+    /**
+     * Membuka halaman Credit Note dalam mode pembuatan pengajuan baru.
+     */
     public function createCreditNote()
     {
         $this->ensurePermission('credit_notes.manage');
@@ -44,6 +50,9 @@ class CreditNoteController extends Controller
         return view('inventory.credit-notes.index', $this->indexData(true));
     }
 
+    /**
+     * Menampilkan detail Credit Note, sumber masalah, dan timeline statusnya.
+     */
     public function reviewCreditNote(CreditNote $creditNote)
     {
         $this->ensurePermission('credit_notes.view');
@@ -70,6 +79,9 @@ class CreditNoteController extends Controller
         ]);
     }
 
+    /**
+     * Mengubah status sesuai transisi yang sah dan mengurangi stok retur manual sekali.
+     */
     public function updateCreditNote(Request $request, CreditNote $creditNote)
     {
         $this->ensurePermission('credit_notes.manage');
@@ -118,6 +130,9 @@ class CreditNoteController extends Controller
         return back()->with('success', 'Status credit note diperbarui.');
     }
 
+    /**
+     * Membuat Credit Note dari barang bermasalah yang diterima di site.
+     */
     public function storeCreditNoteSiteRequest(Request $request)
     {
         $this->ensurePermission('credit_notes.manage');
@@ -182,6 +197,9 @@ class CreditNoteController extends Controller
         return redirect()->route('credit-notes')->with('success', 'Pengajuan credit note dari camp dibuat.');
     }
 
+    /**
+     * Membuat pengajuan retur manual setelah memastikan stok barang mencukupi.
+     */
     public function storeCreditNoteManualRequest(Request $request)
     {
         $this->ensurePermission('credit_notes.manage');
@@ -245,6 +263,9 @@ class CreditNoteController extends Controller
         return redirect()->route('credit-notes')->with('success', 'Pengajuan credit note manual dibuat.');
     }
 
+    /**
+     * Membuat item pengadaan ulang dari CN selesai tanpa menambah stok secara langsung.
+     */
     public function createCreditNoteRetry(CreditNote $creditNote)
     {
         $this->ensurePermission('credit_notes.manage');
@@ -356,6 +377,9 @@ class CreditNoteController extends Controller
         ])->with('success', $createdItems->count().' item pengajuan ulang dibuat dan siap input harga vendor.');
     }
 
+    /**
+     * Menyiapkan daftar CN, barang bermasalah di site, filter, dan data form.
+     */
     private function indexData(bool $createCreditNote = false): array
     {
         $user = auth()->user()->loadMissing('role');

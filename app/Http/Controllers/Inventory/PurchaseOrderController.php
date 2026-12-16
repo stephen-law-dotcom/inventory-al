@@ -31,6 +31,9 @@ class PurchaseOrderController extends Controller
         private readonly ExchangeRateService $exchangeRateService,
     ) {}
 
+    /**
+     * Menampilkan daftar PO yang telah dibatasi sesuai akses perusahaan dan camp.
+     */
     public function purchaseOrders()
     {
         $this->ensurePermission('purchase_orders.view');
@@ -38,6 +41,9 @@ class PurchaseOrderController extends Controller
         return view('inventory.purchase-orders.index', $this->indexData());
     }
 
+    /**
+     * Menampilkan alokasi vendor yang sudah disetujui dan masih tersedia untuk PO.
+     */
     public function createPurchaseOrder()
     {
         $this->ensurePermission('purchase_orders.manage');
@@ -90,6 +96,9 @@ class PurchaseOrderController extends Controller
         ]);
     }
 
+    /**
+     * Menampilkan form perubahan selama PO masih draft dan belum diajukan.
+     */
     public function editPurchaseOrder(PurchaseOrder $purchaseOrder)
     {
         $this->ensurePermission('purchase_orders.manage');
@@ -118,6 +127,9 @@ class PurchaseOrderController extends Controller
         ]);
     }
 
+    /**
+     * Menampilkan detail, status approval, dan timeline satu PO.
+     */
     public function reviewPurchaseOrder(PurchaseOrder $purchaseOrder)
     {
         $this->ensurePermission('purchase_orders.view');
@@ -147,6 +159,9 @@ class PurchaseOrderController extends Controller
         ]);
     }
 
+    /**
+     * Menampilkan dokumen PO yang siap dicetak sesuai hak melihat harga.
+     */
     public function printPurchaseOrder(PurchaseOrder $purchaseOrder)
     {
         $this->ensurePermission('purchase_orders.view');
@@ -172,6 +187,9 @@ class PurchaseOrderController extends Controller
         ]);
     }
 
+    /**
+     * Membuat PO dari alokasi final dengan satu kombinasi OR, vendor, dan mata uang.
+     */
     public function storePurchaseOrders(Request $request)
     {
         $this->ensurePermission('purchase_orders.manage');
@@ -488,6 +506,9 @@ class PurchaseOrderController extends Controller
         );
     }
 
+    /**
+     * Memperbarui draft PO serta menghitung ulang quantity dan total transaksi.
+     */
     public function updatePurchaseOrder(Request $request, PurchaseOrder $purchaseOrder)
     {
         $this->ensurePermission('purchase_orders.manage');
@@ -580,6 +601,9 @@ class PurchaseOrderController extends Controller
         return redirect()->route('purchase-orders.review', $reviewRouteParameters)->with('success', 'Draft PO berhasil diperbarui.');
     }
 
+    /**
+     * Memindahkan PO yang sudah disetujui ke status on progress sebelum finalisasi.
+     */
     public function submitPurchaseOrder(PurchaseOrder $purchaseOrder)
     {
         $this->ensurePermission('purchase_orders.issue');
@@ -607,6 +631,9 @@ class PurchaseOrderController extends Controller
         return back()->with('success', 'PO berhasil masuk on progress. PO belum diajukan final dan belum bisa diterima gudang.');
     }
 
+    /**
+     * Menerbitkan PO final dan membuat pengiriman otomatis untuk tujuan direct site.
+     */
     public function issuePurchaseOrder(PurchaseOrder $purchaseOrder)
     {
         $this->ensurePermission('purchase_orders.issue');
@@ -674,6 +701,9 @@ class PurchaseOrderController extends Controller
             : 'Purchase order berhasil diajukan final dan siap diproses vendor.');
     }
 
+    /**
+     * Menyiapkan daftar PO, tab perusahaan, filter, dan pagination halaman utama.
+     */
     private function indexData(): array
     {
         $user = auth()->user()->loadMissing('role');
@@ -748,6 +778,9 @@ class PurchaseOrderController extends Controller
         ];
     }
 
+    /**
+     * Membekukan kurs PO dan memvalidasi izin serta alasan perubahan kurs manual.
+     */
     private function resolvePurchaseOrderCurrencySnapshot(string $currencyCode, array $data, VendorQuotation $quotation): array
     {
         $currencyCode = strtoupper($currencyCode ?: 'IDR');
@@ -794,6 +827,9 @@ class PurchaseOrderController extends Controller
         ];
     }
 
+    /**
+     * Memeriksa apakah satu OR harus dipisah menjadi beberapa PO vendor atau mata uang.
+     */
     private function purchaseRequestHasMultiplePurchaseOrderGroups(PurchaseRequest $purchaseRequest): bool
     {
         return VendorQuotation::query()

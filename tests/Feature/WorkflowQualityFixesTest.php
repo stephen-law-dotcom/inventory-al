@@ -7,6 +7,7 @@ use App\Models\Camp;
 use App\Models\Company;
 use App\Models\InventoryItem;
 use App\Models\ItemCategory;
+use App\Models\PurchaseRequest;
 use App\Models\PurchaseRequestItem;
 use App\Models\Role;
 use App\Models\SystemNotification;
@@ -31,6 +32,80 @@ class WorkflowQualityFixesTest extends TestCase
 
         $this->expectException(ValidationException::class);
         $method->invoke($controller, Request::create('/', 'POST'), new PurchaseRequestItem, 'logistic');
+    }
+
+    public function test_stale_vendor_rejection_cannot_move_to_the_next_approval_stage(): void
+    {
+        $role = Role::create([
+            'name' => 'Administrator',
+            'slug' => 'admin-vendor-race-test',
+            'permissions' => ['*'],
+            'is_admin' => true,
+        ]);
+        $user = User::factory()->create(['role_id' => $role->id]);
+        $company = Company::create([
+            'code' => 'VRT',
+            'name' => 'Vendor Race Test',
+            'order_request_code' => 'VRT-OR',
+        ]);
+        $camp = Camp::create([
+            'code' => 'VRT-CAMP',
+            'name' => 'Vendor Race Camp',
+            'company_name' => $company->name,
+            'company_id' => $company->id,
+        ]);
+        $category = ItemCategory::create([
+            'code' => 'VRT-ITEM',
+            'name' => 'Vendor Race Item',
+            'uses_inventory_planning' => false,
+        ]);
+        $item = InventoryItem::create([
+            'sku' => 'VRT-001',
+            'name' => 'Barang Uji Vendor Race',
+            'category' => $category->name,
+            'item_category_id' => $category->id,
+            'uom' => 'pcs',
+        ]);
+        $purchaseRequest = PurchaseRequest::create([
+            'number' => '001/VRT-OR/12-26',
+            'camp_id' => $camp->id,
+            'requested_at' => now()->toDateString(),
+            'requested_by' => $user->name,
+            'status' => 'procurement_approval',
+        ]);
+        $requestItem = $purchaseRequest->items()->create([
+            'inventory_item_id' => $item->id,
+            'quantity' => 1,
+            'uom' => 'pcs',
+            'status' => 'vendor_selected',
+            'manager_camp_approval_status' => 'approved',
+            'director_approval_status' => 'not_required',
+            'procurement_approval_status' => 'pending_director',
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('request-items.procurement-reject', $requestItem), [
+                'expected_stage' => 'pending_equipment',
+                'procurement_rejection_note' => 'Keputusan lama tidak boleh berpindah tahap.',
+            ])
+            ->assertSessionHas('error');
+
+        $requestItem->refresh();
+        $this->assertSame('vendor_selected', $requestItem->status);
+        $this->assertSame('pending_director', $requestItem->procurement_approval_status);
+        $this->assertNull($requestItem->procurement_rejection_note);
+
+        $this->actingAs($user)
+            ->post(route('request-items.procurement-reject', $requestItem), [
+                'expected_stage' => 'pending_director',
+                'procurement_rejection_note' => 'Direktur menolak pengadaan.',
+            ])
+            ->assertSessionHas('success');
+
+        $requestItem->refresh();
+        $this->assertSame('rejected', $requestItem->status);
+        $this->assertSame('rejected', $requestItem->procurement_approval_status);
+        $this->assertSame('Direktur menolak pengadaan.', $requestItem->procurement_rejection_note);
     }
 
     public function test_manual_min_max_is_used_for_non_planning_items(): void

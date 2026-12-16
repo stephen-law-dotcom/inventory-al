@@ -29,6 +29,9 @@ class DispatchController extends Controller
         private readonly PurchaseRequestWorkflowService $purchaseRequestWorkflow,
     ) {}
 
+    /**
+     * Menampilkan daftar pengiriman aktif dan riwayat sesuai akses pengguna.
+     */
     public function dispatches()
     {
         $this->ensurePermission('dispatches.view');
@@ -36,6 +39,9 @@ class DispatchController extends Controller
         return view('inventory.dispatches.index', $this->indexData());
     }
 
+    /**
+     * Membuka halaman pengiriman dalam mode pembuatan packing list.
+     */
     public function createDispatch()
     {
         $this->ensurePermission('dispatches.manage');
@@ -43,6 +49,9 @@ class DispatchController extends Controller
         return view('inventory.dispatches.index', $this->indexData(['createDispatch' => true]));
     }
 
+    /**
+     * Membuka kembali packing list gudang yang masih berstatus draft.
+     */
     public function editDispatch(SiteDispatch $siteDispatch)
     {
         $this->ensurePermission('dispatches.manage');
@@ -56,6 +65,9 @@ class DispatchController extends Controller
         ]));
     }
 
+    /**
+     * Menampilkan detail barang, penerimaan, dan status satu pengiriman.
+     */
     public function reviewDispatch(SiteDispatch $siteDispatch)
     {
         $this->ensurePermission('dispatches.view');
@@ -68,6 +80,9 @@ class DispatchController extends Controller
         return view('inventory.dispatches.review', compact('siteDispatch', 'managerCamp'));
     }
 
+    /**
+     * Menyiapkan packing list dan pihak penandatangan untuk dicetak.
+     */
     public function printDispatch(SiteDispatch $siteDispatch)
     {
         $this->ensurePermission('dispatches.view');
@@ -84,6 +99,9 @@ class DispatchController extends Controller
         return view('inventory.dispatches.print', compact('siteDispatch', 'equipmentHead', 'purchasingStaff'));
     }
 
+    /**
+     * Membuat draft packing list tanpa mengurangi stok gudang.
+     */
     public function storeDispatch(Request $request)
     {
         $this->ensurePermission('dispatches.manage');
@@ -113,6 +131,9 @@ class DispatchController extends Controller
             ->with('success', 'Draft packing list berhasil dibuat. Stok gudang belum berkurang.');
     }
 
+    /**
+     * Memperbarui tujuan, kendaraan, dan barang pada packing list draft.
+     */
     public function updateDispatch(Request $request, SiteDispatch $siteDispatch)
     {
         $this->ensurePermission('dispatches.manage');
@@ -144,6 +165,9 @@ class DispatchController extends Controller
             ->with('success', 'Perubahan draft packing list disimpan.');
     }
 
+    /**
+     * Mengirim packing list, mengurangi stok gudang, dan mencatat stok perjalanan.
+     */
     public function sendDispatch(SiteDispatch $siteDispatch)
     {
         $this->ensurePermission('dispatches.manage');
@@ -194,6 +218,9 @@ class DispatchController extends Controller
             ->with('success', 'Barang dikirim ke site. Stok gudang telah dikurangi.');
     }
 
+    /**
+     * Membatalkan packing list draft tanpa memengaruhi saldo stok.
+     */
     public function cancelDispatch(SiteDispatch $siteDispatch)
     {
         $this->ensurePermission('dispatches.manage');
@@ -214,6 +241,9 @@ class DispatchController extends Controller
             ->with('success', 'Draft packing list dibatalkan. Stok gudang tidak berubah.');
     }
 
+    /**
+     * Mencatat penerimaan site, menambah stok site, dan membuat CN bila bermasalah.
+     */
     public function storeSiteReceipt(Request $request, SiteDispatch $siteDispatch)
     {
         $this->ensurePermission('site_receipts.manage');
@@ -360,6 +390,9 @@ class DispatchController extends Controller
         return back()->with('success', $message);
     }
 
+    /**
+     * Memperbarui faktur penerimaan direct site beserta Credit Note terkait.
+     */
     public function updateSiteReceiptInvoice(Request $request, SiteReceipt $siteReceipt)
     {
         $this->ensurePermission('site_receipt_invoices.manage');
@@ -387,6 +420,9 @@ class DispatchController extends Controller
             : 'Nomor faktur dikosongkan dan dapat dilengkapi kemudian.');
     }
 
+    /**
+     * Mencatat bahwa pengiriman telah diketahui oleh Manager Camp.
+     */
     public function acknowledgeDispatch(SiteDispatch $siteDispatch)
     {
         $this->ensurePermission('approvals.manager_camp');
@@ -400,6 +436,9 @@ class DispatchController extends Controller
         return back()->with('success', 'Pengiriman telah diketahui Manager Camp.');
     }
 
+    /**
+     * Menyiapkan worklist pengiriman, sumber barang, filter, dan pagination.
+     */
     private function indexData(array $extra = []): array
     {
         $user = auth()->user()->loadMissing('role');
@@ -564,6 +603,9 @@ class DispatchController extends Controller
         return $requested && $companies->contains('id', $requested) ? $requested : null;
     }
 
+    /**
+     * Memvalidasi tujuan dan setiap baris sumber penerimaan dalam draft.
+     */
     private function validateDispatchDraft(Request $request): array
     {
         return $request->validate([
@@ -577,6 +619,9 @@ class DispatchController extends Controller
         ]);
     }
 
+    /**
+     * Mengganti seluruh detail draft setelah memeriksa sisa quantity sumber.
+     */
     private function replaceDispatchDraftItems(SiteDispatch $dispatch, array $items): void
     {
         $dispatch->items()->delete();
@@ -608,6 +653,9 @@ class DispatchController extends Controller
         }
     }
 
+    /**
+     * Menghitung quantity sumber yang sudah dialokasikan ke pengiriman lain.
+     */
     private function allocatedDispatchQuantity(int $goodsReceiptItemId, ?int $exceptDispatchId = null): float
     {
         return (float) SiteDispatchItem::query()
@@ -617,6 +665,9 @@ class DispatchController extends Controller
             ->sum('quantity_sent');
     }
 
+    /**
+     * Membuat draft Credit Note per PO untuk masalah saat penerimaan di site.
+     */
     private function createSiteReceiptCreditNotes(
         SiteReceipt $receipt,
         SiteDispatch $siteDispatch,
@@ -683,6 +734,9 @@ class DispatchController extends Controller
         ];
     }
 
+    /**
+     * Menghitung quantity bermasalah berdasarkan kondisi penerimaan site.
+     */
     private function creditNoteProblemQuantity(string $condition, int $quantityReceived, int $remainingQuantity): int
     {
         return match ($condition) {

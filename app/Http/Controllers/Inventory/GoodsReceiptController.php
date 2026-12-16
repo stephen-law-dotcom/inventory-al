@@ -28,6 +28,9 @@ class GoodsReceiptController extends Controller
         private readonly PurchaseRequestWorkflowService $purchaseRequestWorkflow,
     ) {}
 
+    /**
+     * Menampilkan PO gudang yang masih menunggu penerimaan atau sudah selesai.
+     */
     public function receipts()
     {
         $this->ensurePermission('receipts.view');
@@ -35,6 +38,9 @@ class GoodsReceiptController extends Controller
         return view('inventory.goods-receipts.index', $this->indexData());
     }
 
+    /**
+     * Menampilkan rincian satu dokumen penerimaan beserta Credit Note terkait.
+     */
     public function reviewGoodsReceipt(GoodsReceipt $goodsReceipt)
     {
         $this->ensurePermission('receipts.view');
@@ -52,6 +58,9 @@ class GoodsReceiptController extends Controller
         return view('inventory.goods-receipts.review', compact('goodsReceipt'));
     }
 
+    /**
+     * Menampilkan form penerimaan untuk PO gudang yang masih dapat diterima.
+     */
     public function createGoodsReceipt(PurchaseOrder $purchaseOrder)
     {
         $this->ensurePermission('receipts.manage');
@@ -62,6 +71,9 @@ class GoodsReceiptController extends Controller
         return view('inventory.goods-receipts.form', compact('purchaseOrder'));
     }
 
+    /**
+     * Mencatat penerimaan, menambah stok baik, dan membuat draft CN bila bermasalah.
+     */
     public function storeGoodsReceipt(Request $request, PurchaseOrder $purchaseOrder)
     {
         $this->ensurePermission('receipts.manage');
@@ -219,6 +231,9 @@ class GoodsReceiptController extends Controller
         ])->with('success', 'Penerimaan barang berhasil dicatat. Barang bermasalah otomatis dibuatkan draft Credit Note.');
     }
 
+    /**
+     * Menyiapkan daftar PO penerimaan, tab perusahaan, filter, dan pagination.
+     */
     private function indexData(): array
     {
         $user = auth()->user()->loadMissing('role');
@@ -341,6 +356,9 @@ class GoodsReceiptController extends Controller
         return $requested && $companies->contains('id', $requested) ? $requested : null;
     }
 
+    /**
+     * Menghitung quantity yang masuk CN berdasarkan kondisi penerimaan barang.
+     */
     private function creditNoteProblemQuantity(string $condition, int $quantityReceived, int $remainingQuantity): int
     {
         return match ($condition) {
@@ -350,6 +368,9 @@ class GoodsReceiptController extends Controller
         };
     }
 
+    /**
+     * Mengambil quantity PO yang telah dipenuhi dari penerimaan dan penyelesaian CN.
+     */
     private function fulfilledPurchaseOrderQuantity(PurchaseOrderItem $purchaseOrderItem): int
     {
         return $this->purchaseOrderWorkflow->fulfilledQuantity($purchaseOrderItem);

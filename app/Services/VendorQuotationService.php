@@ -10,11 +10,17 @@ class VendorQuotationService
 {
     public function __construct(private readonly ExchangeRateService $exchangeRates) {}
 
+    /**
+     * Memeriksa apakah barang OR sudah terikat pada detail Purchase Order.
+     */
     public function hasPurchaseOrder(PurchaseRequestItem $item): bool
     {
         return $item->purchaseOrderItems()->exists();
     }
 
+    /**
+     * Menormalkan kurs penawaran dan memvalidasi perubahan kurs manual.
+     */
     public function normalizeCurrency(array $quotation, bool $canOverride): array
     {
         $currencyCode = strtoupper((string) ($quotation['currency_code'] ?? 'IDR'));
@@ -64,6 +70,9 @@ class VendorQuotationService
         ];
     }
 
+    /**
+     * Memvalidasi total alokasi, kepemilikan penawaran, dan stok setiap vendor.
+     */
     public function resolveAllocations(PurchaseRequestItem $item, array $rawAllocations): array
     {
         $allocations = collect($rawAllocations)
@@ -101,6 +110,9 @@ class VendorQuotationService
         return [$allocations, $quotations];
     }
 
+    /**
+     * Menyimpan vendor terpilih dan menghitung total akhirnya dalam rupiah.
+     */
     public function applyAllocations(PurchaseRequestItem $item, $allocations, $quotations): float
     {
         $item->quotations()->update(['is_selected' => false, 'selected_quantity' => 0]);
@@ -117,6 +129,9 @@ class VendorQuotationService
         return $finalTotal;
     }
 
+    /**
+     * Mempertahankan pilihan yang valid atau mengembalikan barang ke tahap penawaran.
+     */
     public function refreshRecommendation(PurchaseRequestItem $item): void
     {
         $selectedQuotations = $item->selectedQuotations()->get();

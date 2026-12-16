@@ -22,6 +22,9 @@ class PurchaseRequestApprovalController extends Controller
         private readonly InventoryPageContextService $pages,
     ) {}
 
+    /**
+     * Menampilkan antrean OR dan PO yang dapat diperiksa oleh pengguna.
+     */
     public function index()
     {
         $this->ensurePermission('approvals.view');
@@ -61,6 +64,9 @@ class PurchaseRequestApprovalController extends Controller
         ));
     }
 
+    /**
+     * Menampilkan detail OR dan tahap approval yang sedang menunggu tindakan.
+     */
     public function review(PurchaseRequest $purchaseRequest)
     {
         $this->ensurePermission('approvals.view');
@@ -83,6 +89,9 @@ class PurchaseRequestApprovalController extends Controller
         ]);
     }
 
+    /**
+     * Menyetujui satu barang pada tahap pemeriksaan Logistik.
+     */
     public function approveLogistic(PurchaseRequestItem $purchaseRequestItem)
     {
         abort_unless(auth()->user()?->loadMissing('role')->canApproveLogistic(), 403);
@@ -107,6 +116,9 @@ class PurchaseRequestApprovalController extends Controller
         return back()->with('success', 'Detail order request sudah diperiksa Logistik.');
     }
 
+    /**
+     * Menolak satu barang pada tahap Logistik dengan alasan wajib.
+     */
     public function rejectLogistic(Request $request, PurchaseRequestItem $purchaseRequestItem)
     {
         abort_unless(auth()->user()?->loadMissing('role')->canApproveLogistic(), 403);
@@ -126,6 +138,9 @@ class PurchaseRequestApprovalController extends Controller
         return back()->with('success', 'Detail order request direject Logistik.');
     }
 
+    /**
+     * Menyetujui barang setelah pemeriksaan Logistik pada tahap Chief Mechanic.
+     */
     public function approveChiefMechanic(PurchaseRequestItem $purchaseRequestItem)
     {
         abort_unless(auth()->user()?->loadMissing('role')->canApproveChiefMechanic(), 403);
@@ -152,6 +167,9 @@ class PurchaseRequestApprovalController extends Controller
         return back()->with('success', 'Detail order request sudah dipesan Chief Mechanic.');
     }
 
+    /**
+     * Menolak satu barang pada tahap Chief Mechanic dengan alasan wajib.
+     */
     public function rejectChiefMechanic(Request $request, PurchaseRequestItem $purchaseRequestItem)
     {
         abort_unless(auth()->user()?->loadMissing('role')->canApproveChiefMechanic(), 403);
@@ -171,6 +189,9 @@ class PurchaseRequestApprovalController extends Controller
         return back()->with('success', 'Detail order request direject Chief Mechanic.');
     }
 
+    /**
+     * Menyetujui barang pada tahap Manager Camp agar siap masuk penawaran vendor.
+     */
     public function approveManagerCamp(PurchaseRequestItem $purchaseRequestItem)
     {
         abort_unless(auth()->user()?->loadMissing('role')->canApproveManagerCamp(), 403);
@@ -195,6 +216,9 @@ class PurchaseRequestApprovalController extends Controller
         return back()->with('success', 'Detail order request sudah diketahui Manager Camp.');
     }
 
+    /**
+     * Menolak satu barang pada tahap Manager Camp dengan alasan wajib.
+     */
     public function rejectManagerCamp(Request $request, PurchaseRequestItem $purchaseRequestItem)
     {
         abort_unless(auth()->user()?->loadMissing('role')->canApproveManagerCamp(), 403);
@@ -214,6 +238,9 @@ class PurchaseRequestApprovalController extends Controller
         return back()->with('success', 'Detail order request direject Manager Camp.');
     }
 
+    /**
+     * Menyetujui beberapa barang sekaligus pada tahap yang sesuai dengan role pengguna.
+     */
     public function bulkApprove(Request $request, PurchaseRequest $purchaseRequest)
     {
         $this->ensurePermission('approvals.view');
@@ -263,6 +290,9 @@ class PurchaseRequestApprovalController extends Controller
         return back()->with('success', $approvedCount.' detail barang berhasil di-approve.');
     }
 
+    /**
+     * Memvalidasi alasan lalu meneruskan penolakan ke workflow dengan penguncian data.
+     */
     private function reject(Request $request, PurchaseRequestItem $item, string $stage): ?PurchaseRequestItem
     {
         $data = $request->validate([

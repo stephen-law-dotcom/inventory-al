@@ -23,6 +23,9 @@ class UsageImportController extends Controller
         private readonly InventoryPageContextService $pages,
     ) {}
 
+    /**
+     * Mengunduh template Excel yang berisi referensi master sesuai akses pengguna.
+     */
     public function template()
     {
         $this->ensurePermission();
@@ -36,6 +39,9 @@ class UsageImportController extends Controller
         ]);
     }
 
+    /**
+     * Membaca file dan menampilkan hasil validasi sebelum data disimpan.
+     */
     public function preview(Request $request)
     {
         $this->ensurePermission();
@@ -78,6 +84,9 @@ class UsageImportController extends Controller
         ));
     }
 
+    /**
+     * Menyimpan preview yang valid dan menghapus berkas preview sementara.
+     */
     public function confirm(Request $request)
     {
         $this->ensurePermission();
@@ -107,6 +116,9 @@ class UsageImportController extends Controller
             ->with('success', number_format($batch->row_count, 0, ',', '.').' baris pemakaian berhasil diimpor.'.$stockMessage);
     }
 
+    /**
+     * Membatalkan preview tanpa menyimpan transaksi pemakaian.
+     */
     public function cancel(Request $request)
     {
         $this->ensurePermission();
@@ -117,6 +129,9 @@ class UsageImportController extends Controller
         return redirect()->route('usage')->with('success', 'Preview import dibatalkan. Tidak ada data yang disimpan.');
     }
 
+    /**
+     * Memuat preview milik pengguna serta memastikan token belum kedaluwarsa.
+     */
     private function loadPreview(string $token): array
     {
         $path = $this->previewPath($token);

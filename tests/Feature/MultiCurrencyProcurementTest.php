@@ -548,6 +548,7 @@ class MultiCurrencyProcurementTest extends TestCase
             ->assertSessionHas('success');
         $this->actingAs($admin)
             ->post(route('purchase-orders.decline', $rejectedOrder->fresh()), [
+                'expected_stage' => 'head_purchasing',
                 'rejection_note' => 'Pembelian dibatalkan permanen.',
             ])
             ->assertSessionHas('success');

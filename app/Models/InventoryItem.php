@@ -69,6 +69,9 @@ class InventoryItem extends Model
         return $this->hasMany(CampStock::class);
     }
 
+    /**
+     * Mengambil total pemakaian dalam jendela 365 hari sampai transaksi terbaru.
+     */
     public function historicalAnnualDemand(): float
     {
         if ($this->cachedHistoricalAnnualDemand !== null) {
@@ -86,6 +89,9 @@ class InventoryItem extends Model
             ->sum('quantity');
     }
 
+    /**
+     * Menggunakan demand historis, atau forecast master saat histori belum tersedia.
+     */
     public function annualDemand(): float
     {
         if (! $this->usesInventoryPlanning()) {
@@ -102,11 +108,17 @@ class InventoryItem extends Model
         return $forecast > 0 ? $forecast : 0;
     }
 
+    /**
+     * Menghitung rata-rata kebutuhan harian dari demand tahunan.
+     */
     public function averageDailyDemand(): float
     {
         return $this->annualDemand() / 365;
     }
 
+    /**
+     * Mengambil total pemakaian tertinggi dalam satu hari pada periode historis.
+     */
     public function maximumDailyDemand(): float
     {
         if ($this->cachedMaximumDailyDemand !== null) {
@@ -129,6 +141,9 @@ class InventoryItem extends Model
         return $this->cachedMaximumDailyDemand = (float) ($maximum ?? 0);
     }
 
+    /**
+     * Menentukan periode 365 hari yang berakhir pada transaksi pemakaian terbaru.
+     */
     private function usageHistoryWindow(): ?array
     {
         if ($this->cachedUsageHistoryWindow !== null) {
@@ -148,6 +163,9 @@ class InventoryItem extends Model
         ];
     }
 
+    /**
+     * Menggunakan rata-rata lead time historis, atau nilai master sebagai fallback.
+     */
     public function averageLeadTimeDays(): float
     {
         $history = $this->historicalLeadTimeDays();
@@ -157,6 +175,9 @@ class InventoryItem extends Model
             : (float) $this->lead_time_days;
     }
 
+    /**
+     * Menggunakan lead time historis terlama, atau nilai master sebagai fallback.
+     */
     public function maximumLeadTimeDays(): float
     {
         $history = $this->historicalLeadTimeDays();
@@ -164,6 +185,9 @@ class InventoryItem extends Model
         return $history !== [] ? (float) max($history) : (float) $this->lead_time_days;
     }
 
+    /**
+     * Menghitung Safety Stock dari pemakaian dan lead time historis.
+     */
     public function safetyStockLevel(): float
     {
         $historicalDemand = $this->historicalAnnualDemand();
@@ -185,6 +209,9 @@ class InventoryItem extends Model
         );
     }
 
+    /**
+     * Memastikan data pemakaian dan lead time historis lengkap untuk perencanaan.
+     */
     public function usesHistoricalPlanningData(): bool
     {
         return $this->historicalAnnualDemand() > 0
@@ -192,6 +219,9 @@ class InventoryItem extends Model
             && $this->historicalLeadTimeDays() !== [];
     }
 
+    /**
+     * Menghitung EOQ dari demand tahunan, biaya pesan, dan biaya simpan per unit.
+     */
     public function eoq(): float
     {
         if (! $this->usesInventoryPlanning()) {
@@ -209,6 +239,9 @@ class InventoryItem extends Model
         return sqrt((2 * $demand * $orderingCost) / $holdingCost);
     }
 
+    /**
+     * Menghitung ROP dari kebutuhan selama lead time ditambah Safety Stock.
+     */
     public function reorderPoint(): float
     {
         if (! $this->usesInventoryPlanning()) {
@@ -218,6 +251,9 @@ class InventoryItem extends Model
         return ($this->averageDailyDemand() * $this->averageLeadTimeDays()) + $this->safetyStockLevel();
     }
 
+    /**
+     * Menggunakan ROP sebagai minimum barang planning, atau minimum master barang.
+     */
     public function minimumStockLevel(): int
     {
         if (! $this->usesInventoryPlanning()) {
@@ -229,6 +265,9 @@ class InventoryItem extends Model
         return $calculated > 0 ? $calculated : (int) $this->minimum_stock;
     }
 
+    /**
+     * Mengambil batas maksimum manual untuk barang yang menggunakan metode Min-Max.
+     */
     public function maximumStockLevel(): int
     {
         if ($this->usesInventoryPlanning()) {
@@ -238,11 +277,17 @@ class InventoryItem extends Model
         return max($this->minimumStockLevel(), (int) $this->maximum_stock);
     }
 
+    /**
+     * Menandai kebutuhan order saat posisi persediaan mencapai batas minimum.
+     */
     public function shouldReorder(): bool
     {
         return $this->inventoryPosition() <= $this->minimumStockLevel();
     }
 
+    /**
+     * Merekomendasikan EOQ untuk barang planning atau pengisian sampai batas maksimum.
+     */
     public function recommendedOrderQuantity(): int
     {
         if (! $this->shouldReorder()) {
@@ -275,6 +320,9 @@ class InventoryItem extends Model
         return (float) $this->stock_reserved;
     }
 
+    /**
+     * Menghitung sisa quantity PO aktif yang belum diterima di lokasi tujuan.
+     */
     public function outstandingPurchaseOrderQuantity(): float
     {
         if (array_key_exists('outstanding_po_quantity', $this->attributes)) {
@@ -305,6 +353,9 @@ class InventoryItem extends Model
         });
     }
 
+    /**
+     * Menjumlahkan stok gudang, camp, perjalanan, dan sisa PO aktif.
+     */
     public function inventoryPosition(): float
     {
         return $this->warehouseStock()
@@ -313,6 +364,9 @@ class InventoryItem extends Model
             + $this->outstandingPurchaseOrderQuantity();
     }
 
+    /**
+     * Menentukan apakah barang menggunakan perencanaan EOQ dan ROP.
+     */
     public function usesInventoryPlanning(): bool
     {
         if ($this->itemCategory) {
@@ -322,6 +376,9 @@ class InventoryItem extends Model
         return in_array(strtolower(trim((string) $this->category)), ['consumable', 'solar'], true);
     }
 
+    /**
+     * Menghitung lead time dari tanggal PO sampai penerimaan pertama di gudang atau site.
+     */
     private function historicalLeadTimeDays(): array
     {
         if ($this->cachedHistoricalLeadTimeDays !== null) {

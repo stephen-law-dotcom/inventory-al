@@ -12,6 +12,9 @@ use Illuminate\Validation\ValidationException;
 
 class PurchaseOrderWorkflowService
 {
+    /**
+     * Menghitung diskon, dasar pajak, PPN, dan grand total dari subtotal PO.
+     */
     public function calculateTotals(float $subtotal, float $discountPercent, float $ppnPercent): array
     {
         $subtotal = round($subtotal, 2);
@@ -29,6 +32,9 @@ class PurchaseOrderWorkflowService
         ];
     }
 
+    /**
+     * Memastikan detail PO konsisten dengan OR, approval, vendor, quantity, dan total.
+     */
     public function validateIntegrity(PurchaseOrder $purchaseOrder): void
     {
         $purchaseOrder->loadMissing([
@@ -108,6 +114,9 @@ class PurchaseOrderWorkflowService
         }
     }
 
+    /**
+     * Menentukan batas quantity draft dari alokasi aktif dan sisa alokasi lama.
+     */
     public function draftQuantityLimit(PurchaseOrder $purchaseOrder, PurchaseOrderItem $item): int
     {
         $item->loadMissing('vendorQuotation');
@@ -121,6 +130,9 @@ class PurchaseOrderWorkflowService
         return max((int) $item->quantity_ordered, $reservedQuantity + $legacyRemainder);
     }
 
+    /**
+     * Mengubah quantity draft dalam batas alokasi dan menghitung ulang total PO.
+     */
     public function applyDraftQuantityAdjustments(PurchaseOrder $purchaseOrder, array $quantities): array
     {
         $purchaseOrder->loadMissing([
@@ -182,6 +194,9 @@ class PurchaseOrderWorkflowService
         return $changes;
     }
 
+    /**
+     * Memisahkan sisa alokasi vendor ketika quantity PO lebih kecil saat diajukan.
+     */
     public function finalizeDraftAllocations(PurchaseOrder $purchaseOrder): void
     {
         $purchaseOrder->loadMissing('items.vendorQuotation');
@@ -208,6 +223,9 @@ class PurchaseOrderWorkflowService
         }
     }
 
+    /**
+     * Mengurangi quantity saat approval dan mengembalikan sisanya untuk PO berikutnya.
+     */
     public function applyApprovalQuantityAdjustments(
         PurchaseOrder $purchaseOrder,
         array $quantities,
@@ -284,6 +302,9 @@ class PurchaseOrderWorkflowService
         return $changes;
     }
 
+    /**
+     * Membagi alokasi vendor menjadi quantity PO dan alokasi sisa yang belum terpakai.
+     */
     public function splitVendorQuotationAllocation(
         VendorQuotation $vendorQuotation,
         int $newQuantity,
@@ -313,6 +334,9 @@ class PurchaseOrderWorkflowService
         $remainingQuotation->save();
     }
 
+    /**
+     * Mencari pecahan alokasi lama yang masih dapat dikembalikan ke draft terkait.
+     */
     private function legacyDraftRemainderQuery(PurchaseOrder $purchaseOrder, PurchaseOrderItem $item): Builder
     {
         $quotation = $item->vendorQuotation;
@@ -329,6 +353,9 @@ class PurchaseOrderWorkflowService
             ->where('notes', 'like', '%'.$purchaseOrder->number.'%');
     }
 
+    /**
+     * Menggabungkan sisa alokasi lama saat quantity draft dinaikkan kembali.
+     */
     private function restoreLegacyDraftAllocation(
         PurchaseOrder $purchaseOrder,
         PurchaseOrderItem $item,
@@ -369,6 +396,9 @@ class PurchaseOrderWorkflowService
         }
     }
 
+    /**
+     * Menghitung pemenuhan PO dari barang diterima dan quantity bermasalah dalam CN.
+     */
     public function fulfilledQuantity(PurchaseOrderItem $purchaseOrderItem): int
     {
         $acceptedQuantity = (int) GoodsReceiptItem::where('purchase_order_item_id', $purchaseOrderItem->id)

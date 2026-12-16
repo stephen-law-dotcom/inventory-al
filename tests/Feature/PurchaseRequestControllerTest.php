@@ -70,6 +70,13 @@ class PurchaseRequestControllerTest extends TestCase
             ->assertSessionHas('success');
 
         $this->actingAs($admin)
+            ->post(route('request-items.reject-equipment', $requestItem->fresh()), [
+                'rejection_note' => 'Keputusan dari tampilan lama tidak boleh menimpa approval.',
+            ])
+            ->assertSessionHas('error');
+        $this->assertSame('logistic_checked', $requestItem->fresh()->status);
+
+        $this->actingAs($admin)
             ->post(route('request-items.approve-ppic', $requestItem->fresh()))
             ->assertSessionHas('success');
 

@@ -46,6 +46,9 @@ class PurchaseRequest extends Model
         return $this->hasMany(PurchaseOrder::class);
     }
 
+    /**
+     * Menentukan kebutuhan approval direktur dari nilai estimasi atau nilai final OR.
+     */
     public function requiresDirectorApproval(): bool
     {
         return (float) $this->estimated_total > 10000000 || (float) $this->final_total > 10000000;

@@ -9,6 +9,9 @@ use Illuminate\Support\Collection;
 
 class CreditNotePresentationService
 {
+    /**
+     * Menggabungkan aktivitas dokumen dan detail CN menjadi satu timeline berurutan.
+     */
     public function timeline(CreditNote $creditNote): Collection
     {
         return ActivityLog::with('user')

@@ -50,6 +50,7 @@ class StockOpname extends Model
         return $this->belongsToMany(User::class, 'stock_opname_user')->withTimestamps();
     }
 
+    /** Dokumen hanya dapat diubah sebelum diajukan atau setelah diminta hitung ulang. */
     public function isEditable(): bool
     {
         return in_array($this->status, [self::STATUS_DRAFT, self::STATUS_REVISION_REQUIRED], true);

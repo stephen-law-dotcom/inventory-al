@@ -25,6 +25,9 @@ class UsageImportService
 {
     private const TYPES = ['sparepart', 'solar', 'oli', 'bbm'];
 
+    /**
+     * Memvalidasi setiap baris, akses camp, periode, master, dan duplikasi data.
+     */
     public function preview(Collection $sourceRows, string $mode, string $period, User $user): array
     {
         $rows = $sourceRows
@@ -163,6 +166,9 @@ class UsageImportService
         ];
     }
 
+    /**
+     * Menyimpan batch dan mengurangi stok hanya untuk mode operasional.
+     */
     public function import(array $payload, User $user): UsageImportBatch
     {
         $mode = (string) ($payload['mode'] ?? '');
@@ -246,6 +252,9 @@ class UsageImportService
         return $batch;
     }
 
+    /**
+     * Membuat template Excel lengkap dengan petunjuk dan referensi master.
+     */
     public function template(User $user): Spreadsheet
     {
         $spreadsheet = new Spreadsheet;
@@ -371,6 +380,9 @@ class UsageImportService
         return $spreadsheet;
     }
 
+    /**
+     * Mensimulasikan pengurangan berurutan agar total impor tidak melebihi stok camp.
+     */
     private function validateAvailableStock(Collection $rows, Collection $errors): void
     {
         $balances = CampStock::query()->get()->keyBy(fn ($stock) => $stock->camp_id.':'.$stock->inventory_item_id);
@@ -391,6 +403,9 @@ class UsageImportService
         }
     }
 
+    /**
+     * Membaca tanggal Excel maupun beberapa format tanggal teks yang didukung.
+     */
     private function parseDate(mixed $value): ?CarbonImmutable
     {
         if ($value instanceof DateTimeInterface) {
@@ -434,6 +449,9 @@ class UsageImportService
         return $value === '' ? null : $value;
     }
 
+    /**
+     * Membuat identitas isi impor untuk mencegah file yang sama diproses ulang.
+     */
     private function checksum(Collection $rows): string
     {
         $normalized = $rows

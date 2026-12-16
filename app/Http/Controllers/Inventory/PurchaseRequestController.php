@@ -26,6 +26,9 @@ class PurchaseRequestController extends Controller
         private readonly PurchaseRequestPresentationService $presentation,
     ) {}
 
+    /**
+     * Menampilkan daftar OR sesuai cakupan perusahaan dan camp pengguna.
+     */
     public function index()
     {
         $this->ensurePermission('requests.view');
@@ -33,6 +36,9 @@ class PurchaseRequestController extends Controller
         return view('inventory.purchase-requests.index', $this->indexData());
     }
 
+    /**
+     * Menampilkan form pembuatan Order Request baru.
+     */
     public function create()
     {
         $this->ensurePermission('requests.manage');
@@ -40,6 +46,9 @@ class PurchaseRequestController extends Controller
         return $this->renderForm();
     }
 
+    /**
+     * Menampilkan form perubahan OR selama dokumen masih berstatus draft.
+     */
     public function edit(PurchaseRequest $purchaseRequest)
     {
         $this->ensurePermission('requests.manage');
@@ -55,6 +64,9 @@ class PurchaseRequestController extends Controller
         return $this->renderForm($purchaseRequest);
     }
 
+    /**
+     * Menampilkan detail OR beserta approval, vendor, PO, dan timeline prosesnya.
+     */
     public function review(PurchaseRequest $purchaseRequest)
     {
         $this->ensurePermission('requests.view');
@@ -80,6 +92,9 @@ class PurchaseRequestController extends Controller
         ]);
     }
 
+    /**
+     * Menyiapkan dokumen OR untuk dicetak sesuai hak melihat harga pengguna.
+     */
     public function print(PurchaseRequest $purchaseRequest)
     {
         $this->ensurePermission('requests.view');
@@ -103,6 +118,9 @@ class PurchaseRequestController extends Controller
         ]);
     }
 
+    /**
+     * Menyimpan OR baru sebagai draft atau langsung mempostingnya ke approval.
+     */
     public function store(Request $request)
     {
         $this->ensurePermission('requests.manage');
@@ -153,6 +171,9 @@ class PurchaseRequestController extends Controller
         );
     }
 
+    /**
+     * Memperbarui header dan detail OR draft dalam satu transaksi database.
+     */
     public function update(Request $request, PurchaseRequest $purchaseRequest)
     {
         $this->ensurePermission('requests.manage');
@@ -213,6 +234,9 @@ class PurchaseRequestController extends Controller
         );
     }
 
+    /**
+     * Menghapus Order Request yang masih berstatus draft.
+     */
     public function destroy(PurchaseRequest $purchaseRequest)
     {
         $this->ensurePermission('requests.manage');
@@ -229,6 +253,9 @@ class PurchaseRequestController extends Controller
         return back()->with('success', 'Draft pengajuan barang dihapus.');
     }
 
+    /**
+     * Memposting draft yang sudah memiliki barang ke urutan approval OR.
+     */
     public function post(PurchaseRequest $purchaseRequest)
     {
         $this->ensurePermission('requests.manage');
@@ -249,6 +276,9 @@ class PurchaseRequestController extends Controller
         return back()->with('success', 'Pengajuan barang diposting dan masuk tahap approval.');
     }
 
+    /**
+     * Menyiapkan filter, tab perusahaan, pagination, dan notifikasi halaman OR.
+     */
     private function indexData(): array
     {
         $user = auth()->user()->loadMissing('role');
@@ -292,6 +322,9 @@ class PurchaseRequestController extends Controller
         ];
     }
 
+    /**
+     * Menyiapkan pilihan camp, unit, barang, satuan, dan kategori untuk form OR.
+     */
     private function renderForm(?PurchaseRequest $purchaseRequest = null)
     {
         $user = auth()->user()->loadMissing('role');
@@ -334,6 +367,9 @@ class PurchaseRequestController extends Controller
         ]);
     }
 
+    /**
+     * Memvalidasi isi OR, kepemilikan unit, dan detail lama yang dikirim kembali.
+     */
     private function validateRequest(Request $request, ?PurchaseRequest $purchaseRequest = null): array
     {
         $data = $request->validate([
@@ -394,6 +430,9 @@ class PurchaseRequestController extends Controller
         return $data;
     }
 
+    /**
+     * Mengubah input satu baris barang menjadi nilai awal detail Order Request.
+     */
     private function itemPayload(array $item): array
     {
         $inventoryItemId = $item['inventory_item_id'] ?: $this->createQuickInventoryItem($item)->id;
@@ -417,6 +456,9 @@ class PurchaseRequestController extends Controller
         ];
     }
 
+    /**
+     * Membuat master barang baru langsung dari baris form Order Request.
+     */
     private function createQuickInventoryItem(array $item): InventoryItem
     {
         $category = ItemCategory::findOrFail($item['new_item_category_id']);

@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\DB;
 
 class PurchaseRequestWorkflowService
 {
+    /**
+     * Mengubah draft OR dan seluruh barangnya ke kondisi awal proses approval.
+     */
     public function markAsSubmitted(PurchaseRequest $purchaseRequest): void
     {
         $purchaseRequest->update([
@@ -48,6 +51,9 @@ class PurchaseRequestWorkflowService
         ]);
     }
 
+    /**
+     * Menentukan tahap yang boleh diproses pengguna berdasarkan role dan status barang.
+     */
     public function approvalStageFor(User $user, PurchaseRequestItem $item): ?string
     {
         if ($user->canApproveLogistic()
@@ -72,6 +78,9 @@ class PurchaseRequestWorkflowService
         return null;
     }
 
+    /**
+     * Menerapkan perubahan status barang untuk tahap approval yang disetujui.
+     */
     public function approveItemByStage(PurchaseRequestItem $item, string $stage): void
     {
         match ($stage) {
@@ -104,6 +113,9 @@ class PurchaseRequestWorkflowService
         };
     }
 
+    /**
+     * Mengunci baris barang selama transisi agar dua pengguna tidak memprosesnya bersamaan.
+     */
     public function transitionItemWithLock(PurchaseRequestItem $item, callable $transition): ?PurchaseRequestItem
     {
         return DB::transaction(function () use ($item, $transition) {
@@ -121,17 +133,30 @@ class PurchaseRequestWorkflowService
         });
     }
 
+    /**
+     * Menolak barang pada tahap tertentu dan menyimpan alasan penolakannya.
+     */
     public function rejectItem(PurchaseRequestItem $item, string $stage, string $note): ?PurchaseRequestItem
     {
         $allowedStatuses = [
-            'logistic' => ['submitted', 'logistic_checked'],
-            'chief_mechanic' => ['logistic_checked', 'waiting_manager_camp'],
+            'logistic' => ['submitted'],
+            'chief_mechanic' => ['logistic_checked'],
             'manager_camp' => ['waiting_manager_camp'],
             'director' => ['waiting_director'],
         ];
 
-        return $this->transitionItemWithLock($item, function (PurchaseRequestItem $lockedItem) use ($stage, $note, $allowedStatuses) {
-            if (! in_array($lockedItem->status, $allowedStatuses[$stage] ?? [], true)) {
+        $approvalStatusFields = [
+            'logistic' => 'logistic_approval_status',
+            'chief_mechanic' => 'chief_mechanic_approval_status',
+            'manager_camp' => 'manager_camp_approval_status',
+            'director' => 'director_approval_status',
+        ];
+
+        return $this->transitionItemWithLock($item, function (PurchaseRequestItem $lockedItem) use ($stage, $note, $allowedStatuses, $approvalStatusFields) {
+            $approvalStatusField = $approvalStatusFields[$stage] ?? null;
+            if (! in_array($lockedItem->status, $allowedStatuses[$stage] ?? [], true)
+                || ! $approvalStatusField
+                || $lockedItem->{$approvalStatusField} !== 'pending') {
                 return false;
             }
 
@@ -164,11 +189,17 @@ class PurchaseRequestWorkflowService
         });
     }
 
+    /**
+     * Menyimpan status induk OR yang dihitung ulang dari seluruh detail barang.
+     */
     public function syncApprovalStatus(PurchaseRequest $purchaseRequest): void
     {
         $purchaseRequest->update($this->approvalState($purchaseRequest));
     }
 
+    /**
+     * Menghitung status dokumen dan ringkasan approval dari status per barang.
+     */
     public function approvalState(PurchaseRequest $purchaseRequest): array
     {
         $purchaseRequest->load('items');
@@ -201,6 +232,9 @@ class PurchaseRequestWorkflowService
         ];
     }
 
+    /**
+     * Menyesuaikan status OR setelah alokasi vendor pada draft PO berubah.
+     */
     public function syncAfterPurchaseOrderDraftChange(PurchaseRequest $purchaseRequest): void
     {
         $purchaseRequest->load('items');
@@ -217,6 +251,9 @@ class PurchaseRequestWorkflowService
         }
     }
 
+    /**
+     * Menyimpan status OR dan barang setelah status PO terkait berubah.
+     */
     public function syncAfterPurchaseOrderStatusChange(PurchaseRequest $purchaseRequest): void
     {
         $state = $this->purchaseOrderState($purchaseRequest);
@@ -228,6 +265,9 @@ class PurchaseRequestWorkflowService
         $purchaseRequest->update($state['request']);
     }
 
+    /**
+     * Menghitung perkembangan setiap barang OR dari alokasi hingga penerimaan PO.
+     */
     public function purchaseOrderState(PurchaseRequest $purchaseRequest): array
     {
         $purchaseRequest->load([
@@ -285,6 +325,9 @@ class PurchaseRequestWorkflowService
         return ['items' => $itemUpdates, 'request' => ['status' => $requestStatus]];
     }
 
+    /**
+     * Merangkum sekumpulan status approval barang menjadi satu status dokumen.
+     */
     private function aggregateApprovalStatus($items, string $field, string $fallback = 'waiting'): string
     {
         $statuses = $items->pluck($field)->filter();

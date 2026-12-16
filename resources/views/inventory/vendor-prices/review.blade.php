@@ -666,6 +666,7 @@
                     </form>
                     <form method="post" action="{{ route('request-items.procurement-reject', $requestItem) }}" data-confirm="Tolak pengajuan vendor ini dan hentikan prosesnya? Tindakan ini tidak dapat diajukan ulang." data-reject-form>
                         @csrf
+                        <input type="hidden" name="expected_stage" value="{{ $isEquipmentAllocationReview ? 'pending_equipment' : 'pending_director' }}">
                         <input name="procurement_rejection_note" required placeholder="Alasan penolakan">
                         <button class="ghost">Tolak</button>
                     </form>

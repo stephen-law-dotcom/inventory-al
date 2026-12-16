@@ -14,6 +14,9 @@ class PurchaseOrderItem extends Model
         'exchange_rate' => 'decimal:6',
     ];
 
+    /**
+     * Mengonversi total detail PO ke rupiah menggunakan kurs item.
+     */
     public function totalIdr(): float
     {
         return (float) $this->total * (float) ($this->exchange_rate ?: 1);

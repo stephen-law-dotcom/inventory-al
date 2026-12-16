@@ -9,6 +9,9 @@ use Illuminate\Validation\ValidationException;
 
 class CampStockService
 {
+    /**
+     * Menyesuaikan saldo camp ke jumlah tertentu dan mencatat selisihnya.
+     */
     public static function adjustTo(
         int $campId,
         int $inventoryItemId,
@@ -41,6 +44,9 @@ class CampStockService
         return $stock->refresh();
     }
 
+    /**
+     * Menambah stok camp setelah barang diterima atau dikembalikan.
+     */
     public static function increase(
         int $campId,
         int $inventoryItemId,
@@ -60,6 +66,9 @@ class CampStockService
         return $stock->refresh();
     }
 
+    /**
+     * Mengurangi stok camp setelah memastikan saldo tidak menjadi negatif.
+     */
     public static function decrease(
         int $campId,
         int $inventoryItemId,
@@ -86,6 +95,9 @@ class CampStockService
         return $stock->refresh();
     }
 
+    /**
+     * Menyimpan jejak perubahan saldo camp jika benar-benar terjadi perubahan.
+     */
     private static function recordMovement(
         CampStock $stock,
         float $before,
@@ -112,6 +124,9 @@ class CampStockService
         ]);
     }
 
+    /**
+     * Membuat saldo awal bila belum ada lalu menguncinya selama transaksi berjalan.
+     */
     private static function lockedBalance(int $campId, int $inventoryItemId): CampStock
     {
         CampStock::firstOrCreate([

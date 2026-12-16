@@ -209,7 +209,7 @@
                             rows.addEventListener('change', syncRows);
                             rows.addEventListener('input', syncRows);
                             form.addEventListener('submit', syncRows);
-                            initialItems.length ? initialItems.forEach(addRow) : addRow();
+                            initialItems.length ? initialItems.forEach(item => addRow(item)) : addRow();
                         })();
                     </script>
                 @endif
